@@ -392,6 +392,7 @@ def admin():
 <a class="btn scan" href="{{ url_for('scan') }}">📷 Scanner à l'entrée</a>
 <a class="btn xl" href="{{ url_for('export') }}">📊 Fichier Excel (à jour)</a>
 <a class="btn rf" href="{{ url_for('admin', q=q) }}">🔄 Actualiser</a>
+<a class="btn del" href="{{ url_for('vider') }}">🧹 Vider la liste</a>
 <a class="btn out" href="{{ url_for('logout') }}">Déconnexion</a></div>
 <div class="card">Inscrits : <b>{{ st.total }}</b> · Payés : <b>{{ st.payes or 0 }}</b> ·
 Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
@@ -443,6 +444,29 @@ def supprimer(pid):
     db().execute("DELETE FROM participants WHERE id=?", (pid,))
     db().commit()
     return redirect(url_for("admin"))
+
+
+@app.route("/admin/vider", methods=["GET", "POST"])
+@admin_required
+def vider():
+    n = db().execute("SELECT COUNT(*) n FROM participants").fetchone()["n"]
+    err = ""
+    if request.method == "POST":
+        if request.form.get("confirm", "").strip().upper() == "VIDER":
+            db().execute("DELETE FROM participants")
+            db().commit()
+            return redirect(url_for("admin"))
+        err = "Tape exactement VIDER pour confirmer."
+    return page(render_template_string("""<h1>Vider la liste</h1>
+<div class="card center"><p class="big err">⚠ {{ n }} participant(s) seront supprimés</p>
+<p>Inscrits, payés et entrées : tout sera effacé, et <b>tous les billets déjà envoyés deviendront invalides</b>. Action définitive.</p>
+<p><b>1.</b> Télécharge d'abord une sauvegarde :</p>
+<a class="btn xl" href="{{ url_for('export') }}">📊 Télécharger l'Excel actuel</a>
+<form method="post"><p><b>2.</b> Puis tape <b>VIDER</b> pour confirmer :</p>
+<input name="confirm" autocomplete="off" placeholder="VIDER" style="text-align:center">
+{% if err %}<p class="err">{{ err }}</p>{% endif %}
+<button class="btn del" style="width:100%">🧹 Vider définitivement</button></form>
+<a class="btn out" href="{{ url_for('admin') }}" style="margin-top:12px">← Annuler</a></div>""", n=n, err=err))
 
 
 @app.route("/admin/scan")
