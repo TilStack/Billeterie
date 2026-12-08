@@ -36,6 +36,8 @@ TZ = ZoneInfo("Africa/Douala")
 # Fin des inscriptions : dimanche 20 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-20T23:59:59
 DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-20T23:59:59")).replace(tzinfo=TZ)
 NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")  # contact / WhatsApp organisateur
+# WhatsApp qui reçoivent les captures d'écran des dépôts
+WA_CAPTURES = [("682 597 814", "237682597814"), ("693 012 976", "237693012976")]
 # Numéros de réception des paiements : (opérateur, numéro, titulaire, tel: international, couleur)
 COMPTES_PAIEMENT = [("Orange Money", "688 146 222", "Tcheudeu Nicolaïde", "+237688146222", "#ff7900"),
                     ("MTN Mobile Money", "682 597 814", "Ange Pascal", "+237682597814", "#1f6fd0")]
@@ -455,11 +457,12 @@ def demande(ref):
 <p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
 <p class="big"><b id="ref">{{ p.ref }}</b></p>
 <button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='{{ T('✔ Copiée','✔ Copied') }}'">{{ T('📋 Copier la référence','📋 Copy the reference') }}</button>
-<p>3. {{ T("Après ton dépôt, fais une <b>capture d'écran</b> de la confirmation (SMS ou écran de l'application) et <b>envoie-la à l'organisateur sur WhatsApp</b> avec le bouton ci-dessous.",'After your payment, take a <b>screenshot</b> of the confirmation (SMS or app screen) and <b>send it to the organizer on WhatsApp</b> using the button below.') }}</p>
+<p>3. {{ T("Après ton dépôt, fais une <b>capture d'écran</b> de la confirmation (SMS ou écran de l'application) et <b>envoie-la par WhatsApp à l'un de ces numéros</b> (boutons ci-dessous) : <b>682 597 814</b> / <b>693 012 976</b>.",'After your payment, take a <b>screenshot</b> of the confirmation (SMS or app screen) and <b>send it on WhatsApp to these numbers</b> (buttons below): <b>682 597 814</b> / <b>693 012 976</b>.') }}</p>
 <p>4. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
 <p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
-<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — envoyer la capture à l'organisateur",'📲 I have paid — send the screenshot to the organizer') }}</a></div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT,
+<p class="hint" style="margin:10px 0 4px"><b>{{ T("J'ai payé — envoyer la capture par WhatsApp :",'I have paid — send the screenshot on WhatsApp:') }}</b></p>
+{% for aff,wa in wa_caps %}<a class="btn wa" style="margin-bottom:6px" href="https://wa.me/{{ wa }}?text={{ msg }}">📲 WhatsApp {{ aff }}</a>{% endfor %}</div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT, wa_caps=WA_CAPTURES,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
         msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}. (Capture d'écran du paiement jointe)",
                     f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}. (Screenshot of the payment attached)"))))

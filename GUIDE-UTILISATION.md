@@ -15,7 +15,7 @@ Le site existe en **français et en anglais** (boutons **FR | EN**) et propose t
    - 🟠 **Orange Money : 688 146 222** (Tcheudeu Nicolaïde)
    - 🔵 **MTN Mobile Money : 682 597 814** (Ange Pascal) — **avec les frais, svp** (ajouter les frais de transfert au montant)
    Mettre le code TB-XXXX dans le motif. Les boutons « Copier le numéro » et « Copier la référence » facilitent la saisie.
-4. **Faire une capture d'écran** de la confirmation du paiement (SMS ou écran de l'application), puis cliquer sur « J'ai payé — envoyer la capture à l'organisateur » : le message WhatsApp est déjà prêt, **joindre la capture** avant d'envoyer.
+4. **Faire une capture d'écran** de la confirmation du paiement (SMS ou écran de l'application), puis l'envoyer par **WhatsApp** à l'un de ces numéros : **682 597 814** ou **693 012 976** (deux boutons sur la page, message déjà prêt : **joindre la capture** avant d'envoyer).
 5. Après confirmation, le billet (image avec QR code) est reçu sur WhatsApp, ou apparaît sur la page du code TB-XXXX (bouton « Actualiser »). **Le présenter à l'entrée.**
 
 Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment le **dimanche 20 décembre à minuit** (un compte à rebours est affiché sur le site).
@@ -33,7 +33,7 @@ Chaque personne a **son propre nom d'utilisateur et son mot de passe** (remis in
 
 ### Confirmer un paiement
 1. Rechercher le code **TB-XXXX** ou le nom/téléphone.
-2. Vérifier le SMS de paiement et la **capture d'écran** envoyée par le participant sur WhatsApp. La **catégorie** (Standard / Comité) et le **montant** (5 000 / 10 000) sont déjà pré-remplis d'après le billet choisi à l'inscription ; les corriger si le montant réellement reçu est différent.
+2. Vérifier le SMS de paiement et la **capture d'écran** reçue par WhatsApp (682 597 814 / 693 012 976). La **catégorie** (Standard / Comité) et le **montant** (5 000 / 10 000) sont déjà pré-remplis d'après le billet choisi à l'inscription ; les corriger si le montant réellement reçu est différent.
 3. Choisir le mode (MTN / Orange / Espèces), saisir l'ID de transaction si possible, cliquer sur **✔ Payé**.
    Une fenêtre récapitule nom, montant, catégorie et mode : **relire attentivement** avant de confirmer. Une fois validé, le participant **ne peut plus être supprimé**.
 4. Cliquer sur **WhatsApp** : le message avec le lien du billet est prêt, il suffit d'envoyer.
