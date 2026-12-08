@@ -417,6 +417,14 @@ def cle_alpha(r):
     return (" ".join(n.casefold().split()), r["id"])
 
 
+def montant_form():
+    try:
+        m = int(float(request.form.get("montant", PRIX)))
+    except ValueError:
+        m = PRIX
+    return m if 0 <= m <= 1_000_000 else PRIX
+
+
 def wa_link(r):
     tel = "".join(c for c in r["telephone"] if c.isdigit())
     if not tel.startswith("237"):
@@ -454,6 +462,9 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <form method="post" action="{{ url_for('ajout') }}">
 <input name="nom" placeholder="Nom" required style="margin-top:8px">
 <input name="telephone" placeholder="Téléphone" required style="margin-top:8px">
+<label style="margin-top:8px">Montant payé (F CFA)</label>
+<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" required>
+<datalist id="montants"><option value="5000"><option value="10000"></datalist>
 <button class="btn sm" style="margin-top:8px">Créer + billet</button></form></div>
 <div class="filtres noprint">
 <a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">Tous ({{ st.total }})</a>
@@ -470,12 +481,13 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
 <select name="mode" style="width:auto;padding:6px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
+<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
 <input name="refp" placeholder="ID transaction" style="width:120px;padding:6px">
 <button class="btn sm pay">✔ Payé</button></form>{% endif %}
 <form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit="return confirm('Supprimer {{ r.nom|e }} ({{ r.ref }}){% if r.statut=='paye' %} — DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l\'Excel{% endif %} ? Action définitive.')">
 <button class="btn sm del">🗑 Supprimer</button></form></div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, f=f, wa=wa_link), "wide")
+        rows=rows, st=st, q=q, f=f, prix=PRIX, wa=wa_link), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
@@ -484,7 +496,7 @@ def ajout():
     ref = "TB-" + secrets.token_hex(2).upper()
     pid = db().insert("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
                       (ref, request.form["nom"].strip(), request.form["telephone"].strip(), now()))
-    emettre_billet(pid, PRIX, "Espèces", "")
+    emettre_billet(pid, montant_form(), "Espèces", "")
     return redirect(url_for("admin"))
 
 
@@ -493,7 +505,7 @@ def ajout():
 def valider(pid):
     p = db().execute("SELECT statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
     if p["statut"] != "paye":
-        emettre_billet(pid, PRIX, request.form.get("mode", ""), request.form.get("refp", "").strip())
+        emettre_billet(pid, montant_form(), request.form.get("mode", ""), request.form.get("refp", "").strip())
     return redirect(url_for("admin"))
 
 
