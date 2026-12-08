@@ -1,7 +1,7 @@
 # Guide d'utilisation — Billetterie « Tout en Blanc 2026 »
 
-Site : https://billeterie-six.vercel.app
-Espace organisateurs : https://billeterie-six.vercel.app/admin/login
+Site : https://bt.tilstack.me
+Espace organisateurs : https://bt.tilstack.me/admin/login
 (le mot de passe est donné séparément par le responsable — ne le partage jamais publiquement)
 
 Le site existe en **français et en anglais** (boutons **FR | EN**) et propose trois fonds au choix (bouton 🎨 : doré, blanc, nuit). Ces boutons sont en haut à droite de chaque page.
