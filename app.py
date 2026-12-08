@@ -178,8 +178,18 @@ table{width:100%;border-collapse:collapse;font-size:.82rem}td,th{padding:6px;bor
 .wide{max-width:980px}.center{text-align:center}
 .verse{font-family:'Great Vibes',cursive;font-size:1.25rem;text-align:center;color:#6b5314;margin-top:22px}
 @media print{.noprint{display:none}}
+button.load{opacity:.75;cursor:wait;pointer-events:none}
+button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
+border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style></head><body><div class="wrap {{ cls or '' }}">
 {{ body|safe }}
+<script>
+document.addEventListener('submit',function(e){var f=e.target,b=f.querySelector('button:not([type=button])');
+if(!b||f.dataset.busy)return;f.dataset.busy=1;b.classList.add('load');
+var t=b.textContent.trim();b.textContent=(t.indexOf('Payé')>-1?'Validation…':t.indexOf('Entrer')>-1?'Connexion…':'Chargement…')},true);
+window.addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
+</script>
 </div></body></html>"""
 
 
