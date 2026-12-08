@@ -364,8 +364,10 @@ label.ch{display:block}
 .choix em{display:block;font-style:normal;color:#8a6414;font-weight:600}
 .choix input:checked+span{border-color:var(--or);background:#fff7dc;box-shadow:0 0 0 3px #e6c56955}
 .choix input:focus-visible+span{outline:2px solid var(--or)}
-.pay{border:1px solid #eadfb8;border-left:6px solid;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff;display:flex;flex-direction:column;gap:2px}
-.pay .num{font-size:1.25rem;font-weight:600;letter-spacing:.04em}.pay .fees{color:#a0371b;font-weight:600}.pay .btn{align-self:flex-start;margin-top:6px}
+.pay{border:1px solid #eadfb8;border-radius:14px;padding:12px;margin:8px 0;background:#fff;display:grid;grid-template-columns:54px 1fr;gap:2px 12px;align-items:center}
+.pay>*{grid-column:2}.pay .lg{grid-column:1;grid-row:1/span 4;width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem;letter-spacing:-.02em;font-family:Poppins,Arial,sans-serif}
+.lg.om{background:#ff7900;color:#fff;border-radius:6px}.lg.mtn{background:#ffcc00;color:#1b1b1b;border-radius:50%;font-size:.8rem}
+.pay .num{font-size:1.25rem;font-weight:600;letter-spacing:.04em}.pay .fees{color:#a0371b;font-weight:600}.pay .btn{justify-self:start;margin-top:6px}
 body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay .fees{color:#ff9a7a}
 .hint{display:block;margin:-4px 0 10px;color:#6b5a24}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
@@ -457,7 +459,7 @@ def demande(ref):
 <div class="card">
 <p><span class="tag {{ 'cm' if p.categorie=='Comité' else 'att' }}">{{ T('Billet Comité','Committee ticket') if p.categorie=='Comité' else T('Billet Standard','Standard ticket') }}</span></p>
 <p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('par Mobile Money, au choix :','by Mobile Money, either to:') }}</p>
-{% for op,n,tit,tel,col in comptes %}<div class="pay" style="border-left-color:{{ col }}"><b>{{ op }}</b><span class="num">{{ n }}</span><small>{{ tit }}</small>
+{% for op,n,tit,tel,col in comptes %}<div class="pay"><span class="lg {{ 'mtn' if 'MTN' in op else 'om' }}" aria-hidden="true">{{ 'MoMo' if 'MTN' in op else 'OM' }}</span><b>{{ op }}</b><span class="num">{{ n }}</span><small>{{ tit }}</small>
 {% if 'MTN' in op %}<small class="fees">{{ T('⚠ Avec les frais, svp (envoie le montant + les frais de transfert).','⚠ Fees included, please (send the amount + the transfer fees).') }}</small>{% endif %}
 <button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ n.replace(' ','') }}');this.textContent='{{ T('✔ Copié','✔ Copied') }}'">{{ T('📋 Copier le numéro','📋 Copy the number') }}</button></div>{% endfor %}
 <p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
