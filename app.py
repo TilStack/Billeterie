@@ -6,7 +6,7 @@ Flux :
  3. L'organisateur valide le paiement -> le billet (QR) est généré.
  4. À l'entrée, on scanne le QR : un billet ne passe qu'une seule fois.
 """
-import io, os, secrets, sqlite3
+import hmac, io, os, secrets, sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from functools import wraps
@@ -26,6 +26,8 @@ PRIX_COMITE = 10000
 
 def prix_de(cat):
     return PRIX_COMITE if cat == "Comité" else PRIX
+# Code du responsable pour annuler une validation (sinon : mot de passe admin).
+RESP_PASSWORD = os.environ.get("RESP_PASSWORD") or None
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "blanc2026")
 TZ = ZoneInfo("Africa/Douala")
 # Fin des inscriptions : 13 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-13T23:59:59
@@ -358,6 +360,9 @@ def accueil():
         tel = request.form["telephone"].strip()
         if len(nom) < 3 or len(tel) < 8:
             erreur = T("Nom et numéro de téléphone valides requis.", "A valid full name and phone number are required.")
+        elif nom_existe(nom):
+            erreur = T("Ce nom est déjà enregistré. Si c'est bien toi, contacte l'organisateur au " + NUM_PAIEMENT + ".",
+                       "This name is already registered. If it is you, please contact the organizer at " + NUM_PAIEMENT + ".")
         else:
             ref = "TB-" + secrets.token_hex(2).upper()
             db().execute("INSERT INTO participants(ref,nom,telephone,cree_le,categorie) VALUES(?,?,?,?,?)",
@@ -534,6 +539,18 @@ def cle_alpha(r):
     return (" ".join(n.casefold().split()), r["id"])
 
 
+def cle_nom(nom):
+    """Clé de comparaison des noms : sans accents, majuscules ni espaces en trop."""
+    n = unicodedata.normalize("NFD", nom.replace("œ", "oe").replace("Œ", "OE"))
+    n = "".join(c for c in n if not unicodedata.combining(c))
+    return " ".join(n.casefold().split())
+
+
+def nom_existe(nom):
+    k = cle_nom(nom)
+    return any(cle_nom(r["nom"]) == k for r in db().execute("SELECT nom FROM participants").fetchall())
+
+
 def montant_form():
     try:
         m = int(float(request.form.get("montant", PRIX)))
@@ -582,6 +599,7 @@ def admin():
 <a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 <a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>
 <a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }} ({{ op }})</a></div>
+{% if msg %}<div class="card" style="border-color:var(--or);font-weight:600">{{ msg }}</div>{% endif %}
 <div class="stats">
 <div><b>{{ st.total }}</b><span>{{ T('Inscrits','Registered') }}</span></div>
 <div><b>{{ st.payes or 0 }}</b><span>{{ T('Payés','Paid') }}</span></div>
@@ -618,6 +636,8 @@ def admin():
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
+<form method="post" action="{{ url_for('annuler', pid=r.id) }}" onsubmit='var c=prompt({{ T("Annuler la validation de","Cancel the validation of")|tojson }} + " " + {{ r.nom|tojson }} + "\\n\\n" + {{ T("Le billet sera invalidé et la personne repassera en « non payé ». Saisis le code du responsable :","The ticket will be void and the person goes back to unpaid. Enter the supervisor code:")|tojson }});if(!c)return false;this.code.value=c;return true'>
+<input type="hidden" name="code"><button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}"
  onsubmit='return confirm({{ T("Valider le paiement de","Confirm the payment of")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ?\\n\\n" + this.montant.value + " F CFA · " + this.categorie.value + " · " + this.mode.value + "\\n\\n" + {{ T("Vérifie bien le SMS de paiement. Une fois validé, ce participant ne pourra plus être supprimé.", "Check the payment SMS carefully. Once validated, this participant can no longer be deleted.")|tojson }})'>
 <select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
@@ -628,15 +648,19 @@ def admin():
 {% if r.statut!='paye' %}<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit='return confirm({{ T("Supprimer","Delete")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ? " + {{ T("Action définitive.","This cannot be undone.")|tojson }})'>
 <button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form>{% endif %}</div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", "")), "wide")
+        rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", ""), msg=session.pop("msg", "")), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
 @admin_required
 def ajout():
+    nom = request.form["nom"].strip()
+    if nom_existe(nom):
+        session["msg"] = str(T(f"« {nom} » est déjà enregistré : aucun doublon créé.", f"“{nom}” is already registered: no duplicate created."))
+        return redirect(url_for("admin"))
     ref = "TB-" + secrets.token_hex(2).upper()
     pid = db().insert("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
-                      (ref, request.form["nom"].strip(), request.form["telephone"].strip(), now()))
+                      (ref, nom, request.form["telephone"].strip(), now()))
     emettre_billet(pid, montant_form(), "Espèces", "", categorie_form())
     return redirect(url_for("admin"))
 
@@ -656,6 +680,23 @@ def modifier_montant(pid):
     db().execute("UPDATE participants SET montant=?, categorie=? WHERE id=? AND statut='paye'",
                  (montant_form(), categorie_form(), pid))
     db().commit()
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/annuler/<int:pid>", methods=["POST"])
+@admin_required
+def annuler(pid):
+    """Annule la validation d'un paiement : retour à « non payé », billet invalidé."""
+    attendu = RESP_PASSWORD or ADMIN_PASSWORD
+    if not hmac.compare_digest(request.form.get("code", "").encode(), attendu.encode()):
+        session["msg"] = str(T("Code responsable incorrect : validation non annulée.", "Wrong supervisor code: validation not cancelled."))
+        return redirect(url_for("admin"))
+    p = db().execute("SELECT nom FROM participants WHERE id=? AND statut='paye'", (pid,)).fetchone()
+    if p:
+        db().execute("""UPDATE participants SET statut='en_attente', montant=NULL, mode_paiement=NULL, ref_paiement=NULL,
+                        valide_le=NULL, code=NULL, valide_par=NULL, entre_le=NULL WHERE id=?""", (pid,))
+        db().commit()
+        session["msg"] = str(T(f"Validation annulée pour {p['nom']} : le billet est invalide.", f"Validation cancelled for {p['nom']}: the ticket is void."))
     return redirect(url_for("admin"))
 
 

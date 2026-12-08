@@ -33,8 +33,14 @@ Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment l
 ### Inscrire quelqu'un qui paie en espèces
 Section « Ajouter un participant déjà payé » → nom, téléphone, montant, catégorie → **Créer + billet**.
 
+### Annuler une validation (responsable uniquement)
+Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande le **code du responsable** (par défaut le mot de passe admin, ou le code `RESP_PASSWORD` s'il a été défini sur Vercel). La personne repasse en « non payé », son **billet est invalidé** et la ligne peut alors être supprimée ou re-validée.
+
 ### Corriger un paiement déjà validé
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
+
+### Pas de doublon
+Le site refuse d'enregistrer deux fois le même nom, aussi bien à l'inscription que dans « Ajouter un participant déjà payé » (un message l'indique).
 
 ### Lire la liste
 - Pastille verte **✔ PAYÉ** / rouge **✖ NON PAYÉ**, **★ Comité** pour les billets Comité, **Validé par** (nom de l'opérateur) et **🚪 Entré** avec l'heure.
@@ -58,5 +64,6 @@ Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les donn
 - **Mauvais montant ou mauvaise catégorie** : utiliser **✎ Modifier** sur la ligne.
 - **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
 - **Doublon** : supprimer la ligne **non payée** en trop.
-- **Paiement validé par erreur** : un paiement validé ne se supprime pas ; corriger la catégorie/montant avec **✎ Modifier**, ou prévenir le responsable.
+- **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou demander au responsable de cliquer sur **↩ Annuler la validation** (voir plus bas).
+- **« Ce nom est déjà enregistré »** : un même nom ne peut être inscrit qu'une seule fois (accents, majuscules et espaces en trop sont ignorés). Pour inscrire une autre personne du même nom, ajouter un élément distinctif (ex. une initiale : « Robinson K. »), ou supprimer l'inscription **non payée** existante si c'est une erreur.
 - Contact organisateur : **+237 675-137-234**.
