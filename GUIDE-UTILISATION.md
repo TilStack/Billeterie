@@ -45,8 +45,16 @@ Le site refuse d'enregistrer deux fois le même nom, aussi bien à l'inscription
 ### Lire la liste
 - Pastille verte **✔ PAYÉ** / rouge **✖ NON PAYÉ**, **★ Comité** pour les billets Comité, **Validé par** (nom de l'opérateur) et **🚪 Entré** avec l'heure.
 - Les cartes en haut affichent les totaux (inscrits, payés, caisse, entrés) et le détail Comité / Standard.
-- Filtres : Tous / Payés / Non payés / Comité, et recherche par nom, téléphone ou référence. Liste classée par ordre alphabétique.
+- Filtres : Tous / Payés / Non payés / Comité payés, et recherche par nom, téléphone ou référence. Liste classée par ordre alphabétique.
 - **Supprimer** n'existe que pour les personnes **non payées** (doublon, faute de frappe). Le bouton disparaît dès que le paiement est validé, pour éviter les erreurs.
+
+### Listes par catégorie (affichage et Excel)
+Les filtres de la liste donnent trois vues, avec le nombre de personnes affiché dessous :
+- **✔ Payés** : uniquement les personnes qui ont payé ;
+- **★ Comité payés** : uniquement les membres du comité qui ont payé ;
+- **✖ Non payés** : tous les inscrits qui n'ont pas encore payé.
+
+Le bouton **Fichier Excel** télécharge **la liste affichée** (son libellé indique laquelle). Pour obtenir un fichier « payés », « comité payés » ou « non payés », choisir d'abord le filtre, puis cliquer sur Excel. Sans filtre (Tous), le fichier contient tout le monde.
 
 ### Fichier Excel
 Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les données à jour. Colonnes : Réf, Nom, Téléphone, Inscrit le, Statut, Catégorie, Montant, Mode, ID transaction, Validé le, Validé par, Code billet, Entré le. Re-télécharger pour obtenir les derniers inscrits.

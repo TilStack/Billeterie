@@ -551,6 +551,17 @@ def nom_existe(nom):
     return any(cle_nom(r["nom"]) == k for r in db().execute("SELECT nom FROM participants").fetchall())
 
 
+def filtrer(rows, f):
+    """Listes : payes = payés ; cp = membres du comité payés ; np = inscrits non payés."""
+    if f == "payes":
+        return [r for r in rows if r["statut"] == "paye"]
+    if f == "cp":
+        return [r for r in rows if r["statut"] == "paye" and r["categorie"] == "Comité"]
+    if f == "np":
+        return [r for r in rows if r["statut"] != "paye"]
+    return rows
+
+
 def montant_form():
     try:
         m = int(float(request.form.get("montant", PRIX)))
@@ -581,12 +592,7 @@ def admin():
     f = request.args.get("f", "")
     rows = db().execute("""SELECT * FROM participants WHERE LOWER(nom) LIKE LOWER(?) OR telephone LIKE ? OR ref LIKE ?
                            """, (f"%{q}%",) * 3).fetchall()
-    if f == "payes":
-        rows = [r for r in rows if r["statut"] == "paye"]
-    elif f == "comite":
-        rows = [r for r in rows if r["categorie"] == "Comité"]
-    elif f == "np":
-        rows = [r for r in rows if r["statut"] != "paye"]
+    rows = filtrer(rows, f)
     rows.sort(key=cle_alpha)
     st = db().execute("""SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN statut='paye' THEN 1 ELSE 0 END),0) payes, COALESCE(SUM(montant),0) caisse,
                          COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres,
@@ -595,7 +601,7 @@ def admin():
 <h1>{{ T('Tableau de bord','Dashboard') }}</h1>
 <div class="nav noprint">
 <a class="btn scan" href="{{ url_for('scan') }}">{{ T("📷 Scanner à l'entrée",'📷 Entrance scanner') }}</a>
-<a class="btn xl" href="{{ url_for('export') }}">{{ T('📊 Fichier Excel','📊 Excel file') }}</a>
+<a class="btn xl" href="{{ url_for('export', f=f) }}">{{ T('📊 Fichier Excel','📊 Excel file') }}{% if f %}<br><small>{{ {'payes':T('(payés)','(paid)'),'cp':T('(comité payés)','(paid committee)'),'np':T('(non payés)','(unpaid)')}[f] }}</small>{% endif %}</a>
 <a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 <a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>
 <a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }} ({{ op }})</a></div>
@@ -620,7 +626,8 @@ def admin():
 <a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">{{ T('Tous','All') }} ({{ st.total }})</a>
 <a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">{{ T('✔ Payés','✔ Paid') }} ({{ st.payes or 0 }})</a>
 <a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">{{ T('✖ Non payés','✖ Unpaid') }} ({{ st.total - (st.payes or 0) }})</a>
-<a class="btn out {{ 'act' if f=='comite' }}" href="{{ url_for('admin', q=q, f='comite') }}">{{ T('★ Comité','★ Committee') }} ({{ st.comite or 0 }})</a></div>
+<a class="btn out {{ 'act' if f=='cp' }}" href="{{ url_for('admin', q=q, f='cp') }}">{{ T('★ Comité payés','★ Paid committee') }} ({{ st.comite or 0 }})</a></div>
+<p class="center noprint" style="margin:6px 0"><small>{{ rows|length }} {{ T('personne(s) dans cette liste · le fichier Excel suit la liste choisie','person(s) in this list · the Excel file follows the chosen list') }}</small></p>
 <form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="{{ T('Rechercher nom / tél / réf','Search name / phone / ref') }}"></form>
 <table><tr><th>{{ T('Réf','Ref') }}</th><th>{{ T('Nom','Name') }}</th><th>{{ T('Statut','Status') }}</th><th></th></tr>
 {% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
@@ -822,19 +829,22 @@ def verifier():
 @app.route("/admin/export.xlsx")
 @admin_required
 def export():
-    wb = Workbook(); ws = wb.active; ws.title = "Participants"
+    f = request.args.get("f", "")
+    f = f if f in ("payes", "cp", "np") else ""
+    wb = Workbook(); ws = wb.active; ws.title = {"": "Participants", "payes": "Payés" if lang() == "fr" else "Paid",
+        "cp": "Comité payés" if lang() == "fr" else "Paid committee", "np": "Non payés" if lang() == "fr" else "Unpaid"}[f]
     ws.append([T("Réf", "Ref"), T("Nom", "Name"), T("Téléphone", "Phone"), T("Inscrit le", "Registered on"),
                T("Statut", "Status"), T("Catégorie", "Category"), T("Montant (F CFA)", "Amount (F CFA)"), T("Mode", "Method"),
                T("ID transaction", "Transaction ID"), T("Validé le", "Validated on"), T("Validé par", "Validated by"), T("Code billet", "Ticket code"),
                T("Entré le", "Entered on")])
-    for r in sorted(db().execute("SELECT * FROM participants").fetchall(), key=cle_alpha):
+    for r in sorted(filtrer(db().execute("SELECT * FROM participants").fetchall(), f), key=cle_alpha):
         ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"],
                    str(T("Payé", "Paid") if r["statut"] == "paye" else T("En attente", "Pending")),
                    str(T("Comité", "Committee") if r["categorie"] == "Comité" else "Standard"), r["montant"],
                    str(T("Espèces", "Cash")) if r["mode_paiement"] == "Espèces" else r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["valide_par"], r["code"], r["entre_le"]])
     buf = io.BytesIO(); wb.save(buf)
     return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=participants-{datetime.now(TZ).strftime('%d%m-%H%M')}.xlsx",
+                    headers={"Content-Disposition": f"attachment; filename=participants{'-' + {'payes': 'payes', 'cp': 'comite-payes', 'np': 'non-payes'}[f] if f else ''}-{datetime.now(TZ).strftime('%d%m-%H%M')}.xlsx",
                              "Cache-Control": "no-store, max-age=0"})
 
 
