@@ -174,7 +174,11 @@ cursor:pointer;text-decoration:none;margin-top:14px;font-family:inherit;font-wei
 .btn.or{background:linear-gradient(180deg,#e6c569,#b8892b);color:#fff}.btn.sm{padding:6px 14px;font-size:.8rem;margin:0}
 .btn.wa{background:#25d366;color:#fff}
 table{width:100%;border-collapse:collapse;font-size:.82rem}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
-.tag{padding:2px 8px;border-radius:99px;font-size:.72rem}.att{background:#fff1c9}.ok{background:#d6f3dc}.in{background:#cfe3ff}
+.tag{display:inline-block;padding:4px 10px;border-radius:99px;font-size:.78rem;font-weight:600;margin:1px 0;white-space:nowrap}
+.att{background:#ffd9d6;color:#9b1c14}.ok{background:#c9f0d2;color:#0b5a22}.in{background:#cfe3ff;color:#144a99}
+tr.np td{background:#fff3f1}tr.pp td{background:#f3fbf4}
+.filtres{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.filtres .btn{margin:0;padding:8px 16px;font-size:.85rem}
+.btn.act{background:#1b1b1b;color:#fff}
 .err{color:#a00}.big{font-size:1.5rem;text-align:center;margin:8px 0;font-family:Cinzel,serif}
 .wide{max-width:980px}.center{text-align:center}
 .verse{font-family:'Great Vibes',cursive;font-size:1.25rem;text-align:center;color:#6b5314;margin-top:22px}
@@ -395,8 +399,13 @@ def wa_link(r):
 @admin_required
 def admin():
     q = request.args.get("q", "").strip()
+    f = request.args.get("f", "")
     rows = db().execute("""SELECT * FROM participants WHERE LOWER(nom) LIKE LOWER(?) OR telephone LIKE ? OR ref LIKE ?
                            """, (f"%{q}%",) * 3).fetchall()
+    if f == "payes":
+        rows = [r for r in rows if r["statut"] == "paye"]
+    elif f == "np":
+        rows = [r for r in rows if r["statut"] != "paye"]
     rows.sort(key=cle_alpha)
     st = db().execute("""SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN statut='paye' THEN 1 ELSE 0 END),0) payes, COALESCE(SUM(montant),0) caisse,
                          COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres FROM participants""").fetchone()
@@ -405,7 +414,7 @@ def admin():
 <div class="nav noprint">
 <a class="btn scan" href="{{ url_for('scan') }}">📷 Scanner à l'entrée</a>
 <a class="btn xl" href="{{ url_for('export') }}">📊 Fichier Excel (à jour)</a>
-<a class="btn rf" href="{{ url_for('admin', q=q) }}">🔄 Actualiser</a>
+<a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">🔄 Actualiser</a>
 <a class="btn del" href="{{ url_for('vider') }}">🧹 Vider la liste</a>
 <a class="btn out" href="{{ url_for('logout') }}">Déconnexion</a></div>
 <div class="card">Inscrits : <b>{{ st.total }}</b> · Payés : <b>{{ st.payes or 0 }}</b> ·
@@ -415,11 +424,16 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <input name="nom" placeholder="Nom" required style="margin-top:8px">
 <input name="telephone" placeholder="Téléphone" required style="margin-top:8px">
 <button class="btn sm" style="margin-top:8px">Créer + billet</button></form></div>
-<form><input name="q" value="{{ q }}" placeholder="Rechercher nom / tél / réf"></form>
+<div class="filtres noprint">
+<a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">Tous ({{ st.total }})</a>
+<a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">✔ Payés ({{ st.payes or 0 }})</a>
+<a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">✖ Non payés ({{ st.total - (st.payes or 0) }})</a></div>
+<form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="Rechercher nom / tél / réf"></form>
 <table><tr><th>Réf</th><th>Nom</th><th>Statut</th><th></th></tr>
-{% for r in rows %}<tr><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
-<td>{% if r.entre_le %}<span class="tag in">entré</span>{% elif r.statut=='paye' %}<span class="tag ok">payé</span>
-{% else %}<span class="tag att">attente</span>{% endif %}</td>
+{% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
+<td>{% if r.statut=='paye' %}<span class="tag ok">✔ PAYÉ</span><br><small>{{ r.montant }} F · {{ r.mode_paiement or '' }}</small>
+{% else %}<span class="tag att">✖ NON PAYÉ</span>{% endif %}
+{% if r.entre_le %}<br><span class="tag in">🚪 Entré {{ r.entre_le[11:16] }}</span>{% endif %}</td>
 <td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">🎫 Billet</a>
 <a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">⬇ Image</a>
 <a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
@@ -430,7 +444,7 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit="return confirm('Supprimer {{ r.nom|e }} ({{ r.ref }}){% if r.statut=='paye' %} — DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l\'Excel{% endif %} ? Action définitive.')">
 <button class="btn sm del">🗑 Supprimer</button></form></div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, wa=wa_link), "wide")
+        rows=rows, st=st, q=q, f=f, wa=wa_link), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
