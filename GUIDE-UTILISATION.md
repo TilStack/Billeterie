@@ -11,7 +11,10 @@ Le site existe en **français et en anglais** (boutons **FR | EN**) et propose t
    - **Billet Standard : 5 000 F CFA**
    - **Billet Comité : 10 000 F CFA**
 2. Saisir son **nom et prénom tels qu'on le connaît** (pour éviter toute confusion) et son **téléphone WhatsApp**, puis cliquer sur « Continuer ».
-3. Un code **TB-XXXX** s'affiche avec le **montant exact** à payer : envoyer ce montant en Mobile Money au **+237 675-137-234** en mettant le code dans le motif. Le bouton « Copier la référence » facilite la saisie.
+3. Un code **TB-XXXX** s'affiche avec le **montant exact** à payer. Envoyer ce montant en Mobile Money, **au choix** :
+   - 🟠 **Orange Money : 688 146 222** (Tcheudeu Nicolaïde)
+   - 🔵 **MTN Mobile Money : 682 597 814** (Ange Pascal) — **avec les frais, svp** (ajouter les frais de transfert au montant)
+   Mettre le code TB-XXXX dans le motif. Les boutons « Copier le numéro » et « Copier la référence » facilitent la saisie.
 4. Cliquer sur « J'ai payé — prévenir l'organisateur » (message WhatsApp déjà prêt).
 5. Après confirmation, le billet (image avec QR code) est reçu sur WhatsApp, ou apparaît sur la page du code TB-XXXX (bouton « Actualiser »). **Le présenter à l'entrée.**
 

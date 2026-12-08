@@ -35,7 +35,10 @@ ADMIN_USER = os.environ.get("ADMIN_USER", "Admin")
 TZ = ZoneInfo("Africa/Douala")
 # Fin des inscriptions : dimanche 20 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-20T23:59:59
 DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-20T23:59:59")).replace(tzinfo=TZ)
-NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")
+NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")  # contact / WhatsApp organisateur
+# Numéros de réception des paiements : (opérateur, numéro, titulaire, tel: international, couleur)
+COMPTES_PAIEMENT = [("Orange Money", "688 146 222", "Tcheudeu Nicolaïde", "+237688146222", "#ff7900"),
+                    ("MTN Mobile Money", "682 597 814", "Ange Pascal", "+237682597814", "#1f6fd0")]
 DB = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "participants.db"))
 
 app = Flask(__name__)
@@ -359,6 +362,9 @@ label.ch{display:block}
 .choix em{display:block;font-style:normal;color:#8a6414;font-weight:600}
 .choix input:checked+span{border-color:var(--or);background:#fff7dc;box-shadow:0 0 0 3px #e6c56955}
 .choix input:focus-visible+span{outline:2px solid var(--or)}
+.pay{border:1px solid #eadfb8;border-left:6px solid;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff;display:flex;flex-direction:column;gap:2px}
+.pay .num{font-size:1.25rem;font-weight:600;letter-spacing:.04em}.pay .fees{color:#a0371b;font-weight:600}.pay .btn{align-self:flex-start;margin-top:6px}
+body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay .fees{color:#ff9a7a}
 .hint{display:block;margin:-4px 0 10px;color:#6b5a24}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
@@ -442,14 +448,17 @@ def demande(ref):
 <h1>{{ T('Presque fini,','Almost done,') }} {{ p.nom.split()[0] }}{{ T(' !','!') }}</h1>
 <div class="card">
 <p><span class="tag {{ 'cm' if p.categorie=='Comité' else 'att' }}">{{ T('Billet Comité','Committee ticket') if p.categorie=='Comité' else T('Billet Standard','Standard ticket') }}</span></p>
-<p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('en Mobile Money au','by Mobile Money to') }} <b>{{ num }}</b></p>
+<p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('par Mobile Money, au choix :','by Mobile Money, either to:') }}</p>
+{% for op,n,tit,tel,col in comptes %}<div class="pay" style="border-left-color:{{ col }}"><b>{{ op }}</b><span class="num">{{ n }}</span><small>{{ tit }}</small>
+{% if 'MTN' in op %}<small class="fees">{{ T('⚠ Avec les frais, svp (envoie le montant + les frais de transfert).','⚠ Fees included, please (send the amount + the transfer fees).') }}</small>{% endif %}
+<button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ n.replace(' ','') }}');this.textContent='{{ T('✔ Copié','✔ Copied') }}'">{{ T('📋 Copier le numéro','📋 Copy the number') }}</button></div>{% endfor %}
 <p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
 <p class="big"><b id="ref">{{ p.ref }}</b></p>
 <button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='{{ T('✔ Copiée','✔ Copied') }}'">{{ T('📋 Copier la référence','📋 Copy the reference') }}</button>
 <p>3. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
 <p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
-<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — prévenir l'organisateur",'📲 I have paid — notify the organizer') }}</a></div>""", p=p, prix=prix, num=NUM_PAIEMENT,
+<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — prévenir l'organisateur",'📲 I have paid — notify the organizer') }}</a></div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
         msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}",
                     f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}"))))
