@@ -455,6 +455,7 @@ def demande(ref):
         return redirect(url_for("billet", code=p["code"]))
     prix = prix_de(p["categorie"])
     return page(render_template_string("""
+<p class="noprint" style="margin:6px 0 0"><a class="btn sm out" href="{{ url_for('accueil') }}">← {{ T('Retour','Back') }}</a></p>
 <h1>{{ T('Presque fini,','Almost done,') }} {{ p.nom.split()[0] }}{{ T(' !','!') }}</h1>
 <div class="card">
 <p><span class="tag {{ 'cm' if p.categorie=='Comité' else 'att' }}">{{ T('Billet Comité','Committee ticket') if p.categorie=='Comité' else T('Billet Standard','Standard ticket') }}</span></p>
@@ -470,7 +471,8 @@ def demande(ref):
 <p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 <p class="hint" style="margin:10px 0 4px"><b>{{ T("J'ai payé — envoyer la capture par WhatsApp :",'I have paid — send the screenshot on WhatsApp:') }}</b></p>
-{% for aff,wa in wa_caps %}<a class="btn wa" style="margin-bottom:6px" href="https://wa.me/{{ wa }}?text={{ msg }}">📲 WhatsApp {{ aff }}</a>{% endfor %}</div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT, wa_caps=WA_CAPTURES,
+{% for aff,wa in wa_caps %}<a class="btn wa" style="margin-bottom:6px" href="https://wa.me/{{ wa }}?text={{ msg }}">📲 WhatsApp {{ aff }}</a>{% endfor %}
+<p><a class="btn out" href="{{ url_for('accueil') }}">← {{ T("Retour à l'accueil","Back to home") }}</a></p></div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT, wa_caps=WA_CAPTURES,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
         msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}. (Capture d'écran du paiement jointe)",
                     f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}. (Screenshot of the payment attached)"))))
