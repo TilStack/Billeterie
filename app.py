@@ -196,7 +196,7 @@ def emettre_billet(pid, montant, mode, ref_paiement, categorie="Standard"):
 # ---------- gabarits ----------
 BASE = """<!doctype html><html lang="{{ lang }}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Soirée Tout en Blanc 2026</title>
+<title>{{ T('Soirée Tout en Blanc 2026','Tout en Blanc Party 2026') }}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -295,7 +295,7 @@ border:2px solid currentColor;border-right-color:transparent;border-radius:50%;a
 <script>
 document.addEventListener('submit',function(e){var f=e.target,b=f.querySelector('button:not([type=button])');
 if(!b||f.dataset.busy)return;f.dataset.busy=1;b.classList.add('load');
-var t=b.textContent.trim();var en='{{ lang }}'==='en';b.textContent=(t.indexOf('Payé')>-1?(en?'Validating…':'Validation…'):t.indexOf('Entrer')>-1?(en?'Signing in…':'Connexion…'):(en?'Loading…':'Chargement…'))},true);
+var t=b.textContent.trim();var en='{{ lang }}'==='en';b.textContent=(/Pay|Paid/.test(t)?(en?'Validating…':'Validation…'):/^Entrer|^Enter$/.test(t)?(en?'Signing in…':'Connexion…'):(en?'Loading…':'Chargement…'))},true);
 document.addEventListener('change',function(e){if(e.target.name!=='categorie')return;
 var m=e.target.form&&e.target.form.querySelector('[name=montant]');
 if(m&&['','5000','10000'].indexOf(m.value)>-1)m.value=e.target.value==='Comité'?10000:5000});
@@ -381,8 +381,8 @@ def billet(code):
 document.getElementById('share').onclick=async()=>{
  const blob=await (await fetch("{{ url_for('billet_png', code=p.code) }}")).blob();
  const f=new File([blob],"billet-tout-en-blanc.png",{type:"image/png"});
- if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:"Mon billet - Soirée Tout en Blanc"});return}catch(e){return}}
- window.open("https://wa.me/?text="+encodeURIComponent("Mon billet - Soirée Tout en Blanc : "+location.href));
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:"{{ T('Mon billet - Soirée Tout en Blanc','My ticket - Tout en Blanc party') }}"});return}catch(e){return}}
+ window.open("https://wa.me/?text="+encodeURIComponent("{{ T('Mon billet - Soirée Tout en Blanc','My ticket - Tout en Blanc party') }} : "+location.href));
 };
 </script>""", p=p))
 
@@ -414,16 +414,16 @@ def fabriquer_billet(p):
             d.text((x, y), ch, font=font, fill=fill)
             x += d.textlength(ch, font=font) + spacing
 
-    centre("LA JEUNESSE DE", 100, _f("DejaVuSans-Bold.ttf", 26), NOIR, 6)
+    centre(T("LA JEUNESSE DE", "THE YOUTH OF"), 100, _f("DejaVuSans-Bold.ttf", 26), NOIR, 6)
     centre("KOTTO BONAMOUSSADI", 140, _f("DejaVuSerif-Bold.ttf", 40), NOIR, 4)
-    centre("Soirée de célébration", 215, _f("LiberationSerif-Italic.ttf", 64), OR)
+    centre(T("Soirée de célébration", "Celebration evening"), 215, _f("LiberationSerif-Italic.ttf", 64), OR)
     # titre or avec ombre
     t = _f("DejaVuSerif-Bold.ttf", 130)
     for txt, y in (("TOUT EN", 290), ("BLANC", 420)):
         w = d.textlength(txt, font=t)
         d.text(((W - w) / 2 + 5, y + 5), txt, font=t, fill=(120, 85, 15))
         d.text(((W - w) / 2, y), txt, font=t, fill=OR)
-    centre("BILLET DE CONFIRMATION", 590, _f("DejaVuSans-Bold.ttf", 30), NOIR, 5)
+    centre(T("BILLET DE CONFIRMATION", "CONFIRMATION TICKET"), 590, _f("DejaVuSans-Bold.ttf", 30), NOIR, 5)
     d.line((220, 650, W - 220, 650), fill=OR2, width=3)
     # nom
     nom = p["nom"].upper()
@@ -438,9 +438,9 @@ def fabriquer_billet(p):
     centre(p["code"], 1322, _f("DejaVuSerif-Bold.ttf", 46), NOIR, 8)
     # bandeau info
     d.rounded_rectangle((90, 1395, W - 90, 1465), 35, fill=NOIR)
-    centre("JEU. 24 DÉC. 2026  ·  22H  ·  DRESS CODE #BLANC", 1414, _f("DejaVuSans-Bold.ttf", 26), OR2)
-    centre("À 100 m du Collège Pilote  ·  Un seul passage par billet", 1485, _f("LiberationSerif-Italic.ttf", 32), (90, 70, 20))
-    centre(f"PAYÉ : {p['montant']} F CFA", 1530, _f("DejaVuSans-Bold.ttf", 26), OR)
+    centre(T("JEU. 24 DÉC. 2026  ·  22H  ·  DRESS CODE #BLANC", "THU. DEC 24, 2026  ·  10 PM  ·  DRESS CODE #WHITE"), 1414, _f("DejaVuSans-Bold.ttf", 26), OR2)
+    centre(T("À 100 m du Collège Pilote  ·  Un seul passage par billet", "100 m from Collège Pilote  ·  One entry per ticket"), 1485, _f("LiberationSerif-Italic.ttf", 32), (90, 70, 20))
+    centre(T(f"PAYÉ : {p['montant']} F CFA", f"PAID: {p['montant']} F CFA"), 1530, _f("DejaVuSans-Bold.ttf", 26), OR)
     return img
 
 
@@ -469,15 +469,15 @@ def login():
         if request.form["pw"] == ADMIN_PASSWORD:
             session["admin"] = True
             return redirect(url_for("admin"))
-        err = "Mot de passe incorrect"
-    return page(render_template_string("""<h1>Organisateurs</h1><div class="card"><form method="post">
-<label>Mot de passe</label>
+        err = T("Mot de passe incorrect", "Incorrect password")
+    return page(render_template_string("""<h1>{{ T('Organisateurs','Organizers') }}</h1><div class="card"><form method="post">
+<label>{{ T('Mot de passe','Password') }}</label>
 <div style="position:relative"><input type="password" name="pw" id="pw" autofocus style="padding-right:56px">
-<button type="button" id="eye" aria-label="Afficher le mot de passe" title="Afficher / masquer"
+<button type="button" id="eye" aria-label="{{ T('Afficher le mot de passe','Show password') }}" title="{{ T('Afficher / masquer','Show / hide') }}"
  style="position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px;background:none;color:#1b1b1b;font-size:1.3rem;border-radius:8px">👁</button></div>
 <script>document.getElementById('eye').onclick=function(){var i=document.getElementById('pw'),h=i.type==='password';
-i.type=h?'text':'password';this.textContent=h?'🙈':'👁';this.setAttribute('aria-label',h?'Masquer le mot de passe':'Afficher le mot de passe')}</script>
-<p class="err">{{ err }}</p><button>Entrer</button></form></div>""", err=err))
+i.type=h?'text':'password';this.textContent=h?'🙈':'👁';this.setAttribute('aria-label',h?'{{ T('Masquer le mot de passe','Hide password') }}':'{{ T('Afficher le mot de passe','Show password') }}')}</script>
+<p class="err">{{ err }}</p><button>{{ T('Entrer','Enter') }}</button></form></div>""", err=err))
 
 
 def cle_alpha(r):
@@ -503,8 +503,10 @@ def wa_link(r):
     tel = "".join(c for c in r["telephone"] if c.isdigit())
     if not tel.startswith("237"):
         tel = "237" + tel
-    msg = (f"Bonjour {r['nom']}, ton paiement est confirmé ✔ Voici ton billet pour la soirée "
-           f"Tout en Blanc : {request.host_url}billet/{r['code']}")
+    msg = T(f"Bonjour {r['nom']}, ton paiement est confirmé ✔ Voici ton billet pour la soirée "
+            f"Tout en Blanc : {request.host_url}billet/{r['code']}",
+            f"Hello {r['nom']}, your payment is confirmed ✔ Here is your ticket for the "
+            f"Tout en Blanc party: {request.host_url}billet/{r['code']}")
     return f"https://wa.me/{tel}?text={quote(msg)}"
 
 
@@ -526,54 +528,55 @@ def admin():
                          COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres,
                          COALESCE(SUM(CASE WHEN statut='paye' AND categorie='Comité' THEN 1 ELSE 0 END),0) comite FROM participants""").fetchone()
     return page(render_template_string("""
-<h1>Tableau de bord</h1>
+<h1>{{ T('Tableau de bord','Dashboard') }}</h1>
 <div class="nav noprint">
-<a class="btn scan" href="{{ url_for('scan') }}">📷 Scanner à l'entrée</a>
-<a class="btn xl" href="{{ url_for('export') }}">📊 Fichier Excel (à jour)</a>
-<a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">🔄 Actualiser</a>
-<a class="btn del" href="{{ url_for('vider') }}">🧹 Vider la liste</a>
-<a class="btn out" href="{{ url_for('logout') }}">Déconnexion</a></div>
-<div class="card">Inscrits : <b>{{ st.total }}</b> · Payés : <b>{{ st.payes or 0 }}</b> ·
-Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b><br>
-<small>Comité : <b>{{ st.comite or 0 }}</b> · Standard : <b>{{ (st.payes or 0) - (st.comite or 0) }}</b> (payés)</small></div>
-<div class="card"><b>Ajouter un participant déjà payé (espèces)</b>
+<a class="btn scan" href="{{ url_for('scan') }}">{{ T("📷 Scanner à l'entrée",'📷 Entrance scanner') }}</a>
+<a class="btn xl" href="{{ url_for('export') }}">{{ T('📊 Fichier Excel (à jour)','📊 Excel file (up to date)') }}</a>
+<a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
+<a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>
+<a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }}</a></div>
+<div class="card">{{ T('Inscrits','Registered') }} : <b>{{ st.total }}</b> · {{ T('Payés','Paid') }} : <b>{{ st.payes or 0 }}</b> ·
+{{ T('Caisse','Cash collected') }} : <b>{{ st.caisse }} F</b> · {{ T('Entrés','Entered') }} : <b>{{ st.entres or 0 }}</b><br>
+<small>{{ T('Comité','Committee') }} : <b>{{ st.comite or 0 }}</b> · Standard : <b>{{ (st.payes or 0) - (st.comite or 0) }}</b> {{ T('(payés)','(paid)') }}</small></div>
+<div class="card"><b>{{ T('Ajouter un participant déjà payé (espèces)','Add an already-paid participant (cash)') }}</b>
 <form method="post" action="{{ url_for('ajout') }}">
-<input name="nom" placeholder="Nom" required style="margin-top:8px">
-<input name="telephone" placeholder="Téléphone" required style="margin-top:8px">
-<label style="margin-top:8px">Montant payé (F CFA)</label>
+<input name="nom" placeholder="{{ T('Nom','Name') }}" required style="margin-top:8px">
+<input name="telephone" placeholder="{{ T('Téléphone','Phone') }}" required style="margin-top:8px">
+<label style="margin-top:8px">{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}</label>
 <input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" required>
 <datalist id="montants"><option value="5000"><option value="10000"></datalist>
-<label style="margin-top:8px">Catégorie</label>
-<select name="categorie"><option>Standard</option><option>Comité</option></select>
-<button class="btn sm" style="margin-top:8px">Créer + billet</button></form></div>
+<label style="margin-top:8px">{{ T('Catégorie','Category') }}</label>
+<select name="categorie"><option value="Standard">Standard</option><option value="Comité">{{ T('Comité','Committee') }}</option></select>
+<button class="btn sm" style="margin-top:8px">{{ T('Créer + billet','Create + ticket') }}</button></form></div>
 <div class="filtres noprint">
-<a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">Tous ({{ st.total }})</a>
-<a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">✔ Payés ({{ st.payes or 0 }})</a>
-<a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">✖ Non payés ({{ st.total - (st.payes or 0) }})</a>
-<a class="btn out {{ 'act' if f=='comite' }}" href="{{ url_for('admin', q=q, f='comite') }}">★ Comité ({{ st.comite or 0 }})</a></div>
-<form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="Rechercher nom / tél / réf"></form>
-<table><tr><th>Réf</th><th>Nom</th><th>Statut</th><th></th></tr>
+<a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">{{ T('Tous','All') }} ({{ st.total }})</a>
+<a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">{{ T('✔ Payés','✔ Paid') }} ({{ st.payes or 0 }})</a>
+<a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">{{ T('✖ Non payés','✖ Unpaid') }} ({{ st.total - (st.payes or 0) }})</a>
+<a class="btn out {{ 'act' if f=='comite' }}" href="{{ url_for('admin', q=q, f='comite') }}">{{ T('★ Comité','★ Committee') }} ({{ st.comite or 0 }})</a></div>
+<form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="{{ T('Rechercher nom / tél / réf','Search name / phone / ref') }}"></form>
+<table><tr><th>{{ T('Réf','Ref') }}</th><th>{{ T('Nom','Name') }}</th><th>{{ T('Statut','Status') }}</th><th></th></tr>
 {% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
-<td>{% if r.statut=='paye' %}<span class="tag ok">✔ PAYÉ</span><br><small>{{ r.montant }} F · {{ r.mode_paiement or '' }}</small>
-{% else %}<span class="tag att">✖ NON PAYÉ</span>{% endif %}
-{% if r.categorie=='Comité' %}<br><span class="tag cm">★ Comité</span>{% endif %}
-{% if r.entre_le %}<br><span class="tag in">🚪 Entré {{ r.entre_le[11:16] }}</span>{% endif %}</td>
-<td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">🎫 Billet</a>
-<a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">⬇ Image</a>
+<td>{% if r.statut=='paye' %}<span class="tag ok">{{ T('✔ PAYÉ','✔ PAID') }}</span><br><small>{{ r.montant }} F · {{ T('Espèces','Cash') if r.mode_paiement=='Espèces' else (r.mode_paiement or '') }}</small>
+{% else %}<span class="tag att">{{ T('✖ NON PAYÉ','✖ UNPAID') }}</span>{% endif %}
+{% if r.categorie=='Comité' %}<br><span class="tag cm">{{ T('★ Comité','★ Committee') }}</span>{% endif %}
+{% if r.entre_le %}<br><span class="tag in">{{ T('🚪 Entré','🚪 Entered') }} {{ r.entre_le[11:16] }}</span>{% endif %}</td>
+<td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">{{ T('🎫 Billet','🎫 Ticket') }}</a>
+<a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">{{ T('⬇ Image','⬇ Image') }}</a>
 <a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
 <form method="post" action="{{ url_for('modifier_montant', pid=r.id) }}">
-<select name="categorie" style="width:auto;padding:6px"><option {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option {{ 'selected' if r.categorie=='Comité' }}>Comité</option></select>
-<input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
-<button class="btn sm out">✎ Modifier</button></form>
+<select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
+<input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
+<button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
-<select name="mode" style="width:auto;padding:6px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
-<select name="categorie" style="width:auto;padding:6px"><option>Standard</option><option>Comité</option></select>
-<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
-<input name="refp" placeholder="ID transaction" style="width:120px;padding:6px">
-<button class="btn sm pay">✔ Payé</button></form>{% endif %}
+<select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
+<select name="categorie" style="width:auto;padding:6px"><option value="Standard">Standard</option><option value="Comité">{{ T('Comité','Committee') }}</option></select>
+<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
+<input name="refp" placeholder="{{ T('ID transaction','Transaction ID') }}" style="width:120px;padding:6px">
+<button class="btn sm pay">{{ T('✔ Payé','✔ Paid') }}</button></form>{% endif %}
+{% set avert = T("— DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l'Excel", "— ALREADY PAID, the ticket will be invalidated and removed from the Excel") if r.statut=='paye' else '' %}
 <form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
- onsubmit="return confirm('Supprimer {{ r.nom|e }} ({{ r.ref }}){% if r.statut=='paye' %} — DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l\'Excel{% endif %} ? Action définitive.')">
-<button class="btn sm del">🗑 Supprimer</button></form></div></td></tr>{% endfor %}</table>""",
+ onsubmit='return confirm({{ (T("Supprimer","Delete") ~ " " ~ r.nom ~ " (" ~ r.ref ~ ") " ~ avert ~ " ? " ~ T("Action définitive.","This cannot be undone.")) | tojson }})'>
+<button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form></div></td></tr>{% endfor %}</table>""",
         rows=rows, st=st, q=q, f=f, prix=PRIX, wa=wa_link), "wide")
 
 
@@ -619,40 +622,41 @@ def vider():
     n = db().execute("SELECT COUNT(*) n FROM participants").fetchone()["n"]
     err = ""
     if request.method == "POST":
-        if request.form.get("confirm", "").strip().upper() == "VIDER":
+        if request.form.get("confirm", "").strip().upper() in ("VIDER", "CLEAR"):
             db().execute("DELETE FROM participants")
             db().commit()
             return redirect(url_for("admin"))
-        err = "Tape exactement VIDER pour confirmer."
-    return page(render_template_string("""<h1>Vider la liste</h1>
-<div class="card center"><p class="big err">⚠ {{ n }} participant(s) seront supprimés</p>
-<p>Inscrits, payés et entrées : tout sera effacé, et <b>tous les billets déjà envoyés deviendront invalides</b>. Action définitive.</p>
-<p><b>1.</b> Télécharge d'abord une sauvegarde :</p>
-<a class="btn xl" href="{{ url_for('export') }}">📊 Télécharger l'Excel actuel</a>
-<form method="post"><p><b>2.</b> Puis tape <b>VIDER</b> pour confirmer :</p>
-<input name="confirm" autocomplete="off" placeholder="VIDER" style="text-align:center">
+        err = T("Tape exactement VIDER pour confirmer.", "Type exactly CLEAR to confirm.")
+    return page(render_template_string("""<h1>{{ T('Vider la liste','Clear the list') }}</h1>
+<div class="card center"><p class="big err">⚠ {{ n }} {{ T('participant(s) seront supprimés','participant(s) will be deleted') }}</p>
+<p>{{ T('Inscrits, payés et entrées : tout sera effacé, et <b>tous les billets déjà envoyés deviendront invalides</b>. Action définitive.','Registered, paid and entered: everything will be erased, and <b>all tickets already sent will become invalid</b>. This cannot be undone.') }}</p>
+<p><b>1.</b> {{ T("Télécharge d'abord une sauvegarde :",'First download a backup:') }}</p>
+<a class="btn xl" href="{{ url_for('export') }}">{{ T("📊 Télécharger l'Excel actuel",'📊 Download the current Excel') }}</a>
+<form method="post"><p><b>2.</b> {{ T('Puis tape <b>VIDER</b> pour confirmer :','Then type <b>CLEAR</b> to confirm:') }}</p>
+<input name="confirm" autocomplete="off" placeholder="{{ T('VIDER','CLEAR') }}" style="text-align:center">
 {% if err %}<p class="err">{{ err }}</p>{% endif %}
-<button class="btn del" style="width:100%">🧹 Vider définitivement</button></form>
-<a class="btn out" href="{{ url_for('admin') }}" style="margin-top:12px">← Annuler</a></div>""", n=n, err=err))
+<button class="btn del" style="width:100%">{{ T('🧹 Vider définitivement','🧹 Clear permanently') }}</button></form>
+<a class="btn out" href="{{ url_for('admin') }}" style="margin-top:12px">{{ T('← Annuler','← Cancel') }}</a></div>""", n=n, err=err))
 
 
 @app.route("/admin/scan")
 @admin_required
 def scan():
-    return page("""<h1>Contrôle d'entrée</h1>
+    return page(render_template_string("""<h1>{{ T("Contrôle d'entrée",'Entrance check') }}</h1>
 <div class="card center">
 <video id="v" style="width:100%;border-radius:10px;background:#000;min-height:200px" playsinline muted></video>
 <canvas id="cv" style="display:none"></canvas>
-<p id="cam" class="sub">📷 Démarrage de la caméra…</p>
-<button type="button" class="btn sm scan" id="restart">📷 Relancer la caméra</button>
-<label class="center">ou photographier / choisir l'image du QR code</label>
+<p id="cam" class="sub">{{ T('📷 Démarrage de la caméra…','📷 Starting the camera…') }}</p>
+<button type="button" class="btn sm scan" id="restart">{{ T('📷 Relancer la caméra','📷 Restart the camera') }}</button>
+<label class="center">{{ T("ou photographier / choisir l'image du QR code",'or take a photo / choose the QR code image') }}</label>
 <input type="file" id="img" accept="image/*" capture="environment">
-<label class="center">ou saisir le code du billet</label>
-<input id="c" placeholder="CODE DU BILLET" autocapitalize="characters" style="text-align:center;font-size:1.2rem;letter-spacing:.1em">
-<button type="button" class="btn xl" id="go" style="width:100%">🔍 Rechercher</button></div>
+<label class="center">{{ T('ou saisir le code du billet','or type the ticket code') }}</label>
+<input id="c" placeholder="{{ T('CODE DU BILLET','TICKET CODE') }}" autocapitalize="characters" style="text-align:center;font-size:1.2rem;letter-spacing:.1em">
+<button type="button" class="btn xl" id="go" style="width:100%">{{ T('🔍 Rechercher','🔍 Search') }}</button></div>
 <div id="res" class="card center" style="display:none"></div>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
+const L={{ L|tojson }};
 const $=id=>document.getElementById(id),res=$('res'),v=$('v'),cv=$('cv'),cam=$('cam');
 let busy=false,stream=null,last='';
 const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -663,16 +667,16 @@ function show(r,code){
  res.style.display='block';
  const col=r.etat==='ok'?'#0a7a2a':r.etat==='deja'?'#d97706':'#b00020';
  res.innerHTML='<div class="big" style="color:'+col+'">'+esc(r.message)+'</div>'+
-  (r.etat==='ok'?'<button type="button" class="btn xl" id="val" style="width:100%;font-size:1.2rem">✅ Valider l\'entrée de '+esc(r.nom)+'</button>':'')+
-  '<button type="button" class="btn out" id="next" style="width:100%">Scanner la personne suivante</button>';
+  (r.etat==='ok'?'<button type="button" class="btn xl" id="val" style="width:100%;font-size:1.2rem">'+L.valider+' '+esc(r.nom)+'</button>':'')+
+  '<button type="button" class="btn out" id="next" style="width:100%">'+L.suivant+'</button>';
  if(navigator.vibrate)navigator.vibrate(r.etat==='ok'?80:[80,60,80]);
  if($('val'))$('val').onclick=async()=>{const x=await api(code,true);
-   res.innerHTML='<div class="big" style="color:'+(x.ok?'#0a7a2a':'#b00020')+'">'+esc(x.message)+'</div><button type="button" class="btn out" id="next" style="width:100%">Scanner la personne suivante</button>';
+   res.innerHTML='<div class="big" style="color:'+(x.ok?'#0a7a2a':'#b00020')+'">'+esc(x.message)+'</div><button type="button" class="btn out" id="next" style="width:100%">'+L.suivant+'</button>';
    $('next').onclick=reset};
  $('next').onclick=reset}
 function reset(){res.style.display='none';$('c').value='';last='';busy=false}
 async function check(raw){const code=norm(raw);if(busy||!code||code===last)return;busy=true;last=code;
- try{show(await api(code,false),code)}catch(e){res.style.display='block';res.textContent='Erreur réseau';busy=false}}
+ try{show(await api(code,false),code)}catch(e){res.style.display='block';res.textContent=L.reseau;busy=false}}
 $('go').onclick=()=>{busy=false;last='';check($('c').value)};
 $('c').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('go').click()}});
 const BD='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null;
@@ -686,17 +690,21 @@ async function loop(){if(stream&&v.videoWidth&&!busy){const t=await decode(v,v.v
 async function start(){
  try{if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-  v.srcObject=stream;await v.play();cam.textContent='Place le QR code devant la caméra';loop()}
- catch(e){stream=null;cam.textContent='Caméra indisponible (HTTPS + autorisation requis) — utilise la photo ou le code.'}}
+  v.srcObject=stream;await v.play();cam.textContent=L.place;loop()}
+ catch(e){stream=null;cam.textContent=L.indispo}}
 $('restart').onclick=start;
 $('img').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  const im=new Image();im.src=URL.createObjectURL(f);await im.decode();
  let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,1200/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
  const t=await decode(im,w,h);busy=false;last='';
- if(t)check(t);else{res.style.display='block';res.innerHTML='<div class="big" style="color:#b00020">QR code non lu — réessaie ou tape le code</div>'}
+ if(t)check(t);else{res.style.display='block';res.innerHTML='<div class="big" style="color:#b00020">'+L.nonlu+'</div>'}
  e.target.value=''};
 start();
-</script>""")
+</script>""",
+        L=dict(valider=str(T("✅ Valider l'entrée de","✅ Confirm entry of")), suivant=str(T("Scanner la personne suivante","Scan the next person")),
+               reseau=str(T("Erreur réseau","Network error")), place=str(T("Place le QR code devant la caméra","Point the camera at the QR code")),
+               indispo=str(T("Caméra indisponible (HTTPS + autorisation requis) — utilise la photo ou le code.","Camera unavailable (HTTPS + permission required) — use the photo or the code.")),
+               nonlu=str(T("QR code non lu — réessaie ou tape le code","QR code not read — try again or type the code")))))
 
 
 @app.route("/admin/verifier", methods=["POST"])
@@ -706,26 +714,31 @@ def verifier():
     code = str(d.get("code", "")).strip().upper()
     p = db().execute("SELECT * FROM participants WHERE code=?", (code,)).fetchone()
     if not p:
-        return {"ok": False, "etat": "invalide", "message": "❌ Billet invalide"}
+        return {"ok": False, "etat": "invalide", "message": T("❌ Billet invalide", "❌ Invalid ticket")}
     if p["entre_le"]:
         return {"ok": False, "etat": "deja", "nom": p["nom"],
-                "message": f"⚠ Déjà utilisé : {p['nom']} (entré à {p['entre_le'][11:16]})"}
+                "message": T(f"⚠ Déjà utilisé : {p['nom']} (entré à {p['entre_le'][11:16]})",
+                             f"⚠ Already used: {p['nom']} (entered at {p['entre_le'][11:16]})")}
     if not d.get("valider"):
-        return {"ok": True, "etat": "ok", "nom": p["nom"], "message": f"✔ Billet valide : {p['nom']}"}
+        return {"ok": True, "etat": "ok", "nom": p["nom"], "message": T(f"✔ Billet valide : {p['nom']}", f"✔ Valid ticket: {p['nom']}")}
     db().execute("UPDATE participants SET entre_le=? WHERE id=? AND entre_le IS NULL", (now(), p["id"]))
     db().commit()
-    return {"ok": True, "etat": "valide", "nom": p["nom"], "message": f"✅ Entrée validée : {p['nom']}"}
+    return {"ok": True, "etat": "valide", "nom": p["nom"], "message": T(f"✅ Entrée validée : {p['nom']}", f"✅ Entry confirmed: {p['nom']}")}
 
 
 @app.route("/admin/export.xlsx")
 @admin_required
 def export():
     wb = Workbook(); ws = wb.active; ws.title = "Participants"
-    ws.append(["Réf", "Nom", "Téléphone", "Inscrit le", "Statut", "Catégorie", "Montant (F CFA)", "Mode", "ID transaction",
-               "Validé le", "Code billet", "Entré le"])
+    ws.append([T("Réf", "Ref"), T("Nom", "Name"), T("Téléphone", "Phone"), T("Inscrit le", "Registered on"),
+               T("Statut", "Status"), T("Catégorie", "Category"), T("Montant (F CFA)", "Amount (F CFA)"), T("Mode", "Method"),
+               T("ID transaction", "Transaction ID"), T("Validé le", "Validated on"), T("Code billet", "Ticket code"),
+               T("Entré le", "Entered on")])
     for r in sorted(db().execute("SELECT * FROM participants").fetchall(), key=cle_alpha):
-        ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"], r["statut"], r["categorie"], r["montant"],
-                   r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
+        ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"],
+                   str(T("Payé", "Paid") if r["statut"] == "paye" else T("En attente", "Pending")),
+                   str(T("Comité", "Committee") if r["categorie"] == "Comité" else "Standard"), r["montant"],
+                   str(T("Espèces", "Cash")) if r["mode_paiement"] == "Espèces" else r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
     buf = io.BytesIO(); wb.save(buf)
     return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f"attachment; filename=participants-{datetime.now(TZ).strftime('%d%m-%H%M')}.xlsx",
