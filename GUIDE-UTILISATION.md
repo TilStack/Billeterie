@@ -27,6 +27,7 @@ Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment l
 1. Rechercher le code **TB-XXXX** ou le nom/téléphone.
 2. Vérifier le SMS de paiement. La **catégorie** (Standard / Comité) et le **montant** (5 000 / 10 000) sont déjà pré-remplis d'après le billet choisi à l'inscription ; les corriger si le montant réellement reçu est différent.
 3. Choisir le mode (MTN / Orange / Espèces), saisir l'ID de transaction si possible, cliquer sur **✔ Payé**.
+   Une fenêtre récapitule nom, montant, catégorie et mode : **relire attentivement** avant de confirmer. Une fois validé, le participant **ne peut plus être supprimé**.
 4. Cliquer sur **WhatsApp** : le message avec le lien du billet est prêt, il suffit d'envoyer.
 
 ### Inscrire quelqu'un qui paie en espèces
@@ -39,7 +40,7 @@ Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer su
 - Pastille verte **✔ PAYÉ** / rouge **✖ NON PAYÉ**, **★ Comité** pour les billets Comité, **Validé par** (nom de l'opérateur) et **🚪 Entré** avec l'heure.
 - Les cartes en haut affichent les totaux (inscrits, payés, caisse, entrés) et le détail Comité / Standard.
 - Filtres : Tous / Payés / Non payés / Comité, et recherche par nom, téléphone ou référence. Liste classée par ordre alphabétique.
-- **Supprimer** retire une personne (même payée : son billet devient invalide et elle disparaît de l'Excel).
+- **Supprimer** n'existe que pour les personnes **non payées** (doublon, faute de frappe). Le bouton disparaît dès que le paiement est validé, pour éviter les erreurs.
 
 ### Fichier Excel
 Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les données à jour. Colonnes : Réf, Nom, Téléphone, Inscrit le, Statut, Catégorie, Montant, Mode, ID transaction, Validé le, Validé par, Code billet, Entré le. Re-télécharger pour obtenir les derniers inscrits.
@@ -56,5 +57,6 @@ Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les donn
 - **Le participant a payé mais n'a pas de billet** : vérifier dans `/admin` que son paiement est bien validé (pastille verte), puis renvoyer le lien via **WhatsApp**.
 - **Mauvais montant ou mauvaise catégorie** : utiliser **✎ Modifier** sur la ligne.
 - **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
-- **Doublon** : supprimer la ligne en trop (la bonne ligne est celle qui est payée).
+- **Doublon** : supprimer la ligne **non payée** en trop.
+- **Paiement validé par erreur** : un paiement validé ne se supprime pas ; corriger la catégorie/montant avec **✎ Modifier**, ou prévenir le responsable.
 - Contact organisateur : **+237 675-137-234**.

@@ -330,9 +330,9 @@ border:2px solid currentColor;border-right-color:transparent;border-radius:50%;a
 <div class="wrap {{ cls or '' }}">
 {{ body|safe }}
 <script>
-document.addEventListener('submit',function(e){var f=e.target,b=f.querySelector('button:not([type=button])');
+document.addEventListener('submit',function(e){if(e.defaultPrevented)return;var f=e.target,b=f.querySelector('button:not([type=button])');
 if(!b||f.dataset.busy)return;f.dataset.busy=1;b.classList.add('load');
-var t=b.textContent.trim();var en='{{ lang }}'==='en';b.textContent=(/Pay|Paid/.test(t)?(en?'Validating…':'Validation…'):/^Entrer|^Enter$/.test(t)?(en?'Signing in…':'Connexion…'):(en?'Loading…':'Chargement…'))},true);
+var t=b.textContent.trim();var en='{{ lang }}'==='en';b.textContent=(/Pay|Paid/.test(t)?(en?'Validating…':'Validation…'):/^Entrer|^Enter$/.test(t)?(en?'Signing in…':'Connexion…'):(en?'Loading…':'Chargement…'))});
 document.addEventListener('change',function(e){if(e.target.name!=='categorie')return;
 var m=e.target.form&&e.target.form.querySelector('[name=montant]');
 if(m&&['','5000','10000'].indexOf(m.value)>-1)m.value=e.target.value==='Comité'?10000:5000});
@@ -618,16 +618,16 @@ def admin():
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
-{% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
+{% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}"
+ onsubmit='return confirm({{ T("Valider le paiement de","Confirm the payment of")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ?\\n\\n" + this.montant.value + " F CFA · " + this.categorie.value + " · " + this.mode.value + "\\n\\n" + {{ T("Vérifie bien le SMS de paiement. Une fois validé, ce participant ne pourra plus être supprimé.", "Check the payment SMS carefully. Once validated, this participant can no longer be deleted.")|tojson }})'>
 <select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ prix_c if r.categorie=='Comité' else prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <input name="refp" placeholder="{{ T('ID transaction','Transaction ID') }}" style="width:120px;padding:6px">
 <button class="btn sm pay">{{ T('✔ Payé','✔ Paid') }}</button></form>{% endif %}
-{% set avert = T("— DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l'Excel", "— ALREADY PAID, the ticket will be invalidated and removed from the Excel") if r.statut=='paye' else '' %}
-<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
- onsubmit='return confirm({{ (T("Supprimer","Delete") ~ " " ~ r.nom ~ " (" ~ r.ref ~ ") " ~ avert ~ " ? " ~ T("Action définitive.","This cannot be undone.")) | tojson }})'>
-<button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form></div></td></tr>{% endfor %}</table>""",
+{% if r.statut!='paye' %}<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
+ onsubmit='return confirm({{ T("Supprimer","Delete")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ? " + {{ T("Action définitive.","This cannot be undone.")|tojson }})'>
+<button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form>{% endif %}</div></td></tr>{% endfor %}</table>""",
         rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", "")), "wide")
 
 
@@ -662,7 +662,8 @@ def modifier_montant(pid):
 @app.route("/admin/supprimer/<int:pid>", methods=["POST"])
 @admin_required
 def supprimer(pid):
-    db().execute("DELETE FROM participants WHERE id=?", (pid,))
+    # Un paiement validé ne se supprime plus (évite les erreurs) ; "Vider la liste" reste possible.
+    db().execute("DELETE FROM participants WHERE id=? AND statut<>'paye'", (pid,))
     db().commit()
     return redirect(url_for("admin"))
 
