@@ -366,7 +366,12 @@ def login():
             return redirect(url_for("admin"))
         err = "Mot de passe incorrect"
     return page(render_template_string("""<h1>Organisateurs</h1><div class="card"><form method="post">
-<label>Mot de passe</label><input type="password" name="pw" autofocus>
+<label>Mot de passe</label>
+<div style="position:relative"><input type="password" name="pw" id="pw" autofocus style="padding-right:56px">
+<button type="button" id="eye" aria-label="Afficher le mot de passe" title="Afficher / masquer"
+ style="position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px;background:none;color:#1b1b1b;font-size:1.3rem;border-radius:8px">👁</button></div>
+<script>document.getElementById('eye').onclick=function(){var i=document.getElementById('pw'),h=i.type==='password';
+i.type=h?'text':'password';this.textContent=h?'🙈':'👁';this.setAttribute('aria-label',h?'Masquer le mot de passe':'Afficher le mot de passe')}</script>
 <p class="err">{{ err }}</p><button>Entrer</button></form></div>""", err=err))
 
 
