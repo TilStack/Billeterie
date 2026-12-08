@@ -189,6 +189,37 @@ tr.np td{background:#fff3f1}tr.pp td{background:#f3fbf4}
 .btn.out{background:#fff;color:#1b1b1b;border:2px solid #1b1b1b}.btn.del{background:#c62828;color:#fff}
 .btn.sm{padding:9px 14px;font-size:.85rem;font-weight:600}.btn.pay{background:#1f7a3d;color:#fff}
 .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.acts form{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+/* boutons discrets */
+.nav{gap:8px;margin:12px 0}
+.nav .btn,.filtres .btn{box-shadow:none;padding:9px 14px;font-size:.84rem;font-weight:600;background:#fff;color:#3a3a3a;border:1px solid #d9c892}
+.nav .btn:hover,.filtres .btn:hover,.btn.sm:hover{background:#faf3dc}
+.btn.scan,.btn.xl,.btn.rf{background:#fff;color:#3a3a3a}
+.btn.del{background:#fff;color:#b3261e;border:1px solid #efc4c0}.btn.del:hover{background:#fdeceb}
+.nav .btn.del{border-color:#efc4c0;color:#b3261e}
+.btn.out{border:1px solid #d9c892;background:#fff;color:#3a3a3a}
+.btn.sm{padding:7px 12px;font-size:.8rem;font-weight:500}
+.btn.sm.pay{background:#e4f4e8;color:#15602d;border:1px solid #bfe3c9;font-weight:600}
+.btn.sm.wa{background:#e6f8ec;color:#17703a;border:1px solid #bfe8cd}
+.filtres .btn.act{background:#1b1b1b;color:#fff;border-color:#1b1b1b}
+.card .btn.xl{background:#2e7d4a;color:#fff;border:0}
+#val{background:#2e7d4a!important;color:#fff!important}
+/* responsive */
+.wide{max-width:1000px}
+@media(max-width:640px){
+.wrap{padding:16px 12px 48px}h1{font-size:1.8rem}.script{font-size:1.6rem}
+input,select{font-size:16px}
+.card{padding:14px;border-radius:14px}
+.nav{display:grid;grid-template-columns:1fr 1fr}.nav .btn{text-align:center;padding:10px 6px;font-size:.8rem}
+.filtres{display:grid;grid-template-columns:repeat(3,1fr)}.filtres .btn{text-align:center;padding:8px 4px;font-size:.78rem}
+table,tbody,tr,td{display:block;width:100%}
+table tr:first-child{display:none}
+tr{margin:10px 0;border:1px solid #eadfb8;border-radius:12px;overflow:hidden;background:#fff}
+td{border:0!important;padding:8px 12px}
+td:first-child{padding-bottom:0;font-size:.72rem;color:#8a7a45;font-weight:600}
+.acts{gap:6px}.acts>a.btn{flex:1 1 28%;padding:8px 4px}.acts>form{flex:1 1 100%}.acts .btn{text-align:center}.acts>a.btn+form{flex:1 1 100%}
+.acts form select,.acts form input{flex:1 1 40%;min-width:0;width:auto}
+.acts form .btn{flex:1 1 100%}
+}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
