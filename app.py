@@ -216,7 +216,7 @@ def admin_required(f):
 
 
 def admin_only(f):
-    """Réservé à l'administrateur (vider la liste, annuler une validation)."""
+    """Réservé à l'administrateur (vider la liste)."""
     @wraps(f)
     @admin_required
     def w(*a, **k):
@@ -682,8 +682,8 @@ def admin():
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
-{% if role=='admin' %}<form method="post" action="{{ url_for('annuler', pid=r.id) }}" onsubmit='return confirm({{ T("Annuler la validation de","Cancel the validation of")|tojson }} + " " + {{ r.nom|tojson }} + " ?\\n\\n" + {{ T("Le billet sera invalidé et la personne repassera en « non payé ».","The ticket will be void and the person goes back to unpaid.")|tojson }})'>
-<button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>{% endif %}
+<form method="post" action="{{ url_for('annuler', pid=r.id) }}" onsubmit='return confirm({{ T("Annuler la validation de","Cancel the validation of")|tojson }} + " " + {{ r.nom|tojson }} + " ?\\n\\n" + {{ T("Le billet sera invalidé et la personne repassera en « non payé ».","The ticket will be void and the person goes back to unpaid.")|tojson }})'>
+<button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}"
  onsubmit='return confirm({{ T("Valider le paiement de","Confirm the payment of")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ?\\n\\n" + this.montant.value + " F CFA · " + this.categorie.value + " · " + this.mode.value + "\\n\\n" + {{ T("Vérifie bien le SMS de paiement. Une fois validé, ce participant ne pourra plus être supprimé.", "Check the payment SMS carefully. Once validated, this participant can no longer be deleted.")|tojson }})'>
 <select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
@@ -730,7 +730,7 @@ def modifier_montant(pid):
 
 
 @app.route("/admin/annuler/<int:pid>", methods=["POST"])
-@admin_only
+@admin_required
 def annuler(pid):
     """Annule la validation d'un paiement : retour à « non payé », billet invalidé."""
     p = db().execute("SELECT nom FROM participants WHERE id=? AND statut='paye'", (pid,)).fetchone()

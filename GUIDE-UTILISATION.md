@@ -25,8 +25,8 @@ Chaque personne a **son propre nom d'utilisateur et son mot de passe** (remis in
 3. Le nom d'utilisateur est enregistré dans la colonne **Validé par** pour chaque paiement validé.
 
 **Deux profils :**
-- **Opérateur** (validation des paiements) : voir la liste, ajouter, valider un paiement, modifier montant/catégorie, supprimer un participant non payé, scanner, télécharger l'Excel.
-- **Administrateur** : tout ce que fait l'opérateur, plus **↩ Annuler la validation** et **🧹 Vider la liste** (ces deux boutons n'existent pas pour les opérateurs).
+- **Opérateur** (validation des paiements) : voir la liste, ajouter, valider un paiement, **annuler une validation**, modifier montant/catégorie, supprimer un participant non payé, scanner, télécharger l'Excel.
+- **Administrateur** : tout ce que fait l'opérateur, plus **🧹 Vider la liste** (ce bouton n'existe pas pour les opérateurs).
 
 ### Confirmer un paiement
 1. Rechercher le code **TB-XXXX** ou le nom/téléphone.
@@ -38,8 +38,8 @@ Chaque personne a **son propre nom d'utilisateur et son mot de passe** (remis in
 ### Inscrire quelqu'un qui paie en espèces
 Section « Ajouter un participant déjà payé » → nom, téléphone, montant, catégorie → **Créer + billet**.
 
-### Annuler une validation (administrateur uniquement)
-Sur une ligne **PAYÉ**, **↩ Annuler la validation** (visible seulement pour l'administrateur) demande une confirmation. La personne repasse en « non payé », son **billet est invalidé** et la ligne peut alors être supprimée ou re-validée.
+### Annuler une validation
+Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande une confirmation. La personne repasse en « non payé », son **billet est invalidé** et la ligne peut alors être supprimée ou re-validée.
 
 ### Corriger un paiement déjà validé
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
@@ -77,6 +77,6 @@ Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les donn
 - **Mauvais montant ou mauvaise catégorie** : utiliser **✎ Modifier** sur la ligne.
 - **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
 - **Doublon** : supprimer la ligne **non payée** en trop.
-- **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou demander à l'administrateur de cliquer sur **↩ Annuler la validation** (voir plus bas).
+- **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou cliquer sur **↩ Annuler la validation** (voir plus bas).
 - **« Ce nom est déjà enregistré »** : un même nom ne peut être inscrit qu'une seule fois (accents, majuscules et espaces en trop sont ignorés). Pour inscrire une autre personne du même nom, ajouter un élément distinctif (ex. une initiale : « Robinson K. »), ou supprimer l'inscription **non payée** existante si c'est une erreur.
 - Contact organisateur : **+237 675-137-234**.
