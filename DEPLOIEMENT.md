@@ -10,7 +10,9 @@ En local, sans `DATABASE_URL`, l'app utilise SQLite.
 4. Settings → Environment Variables :
    - `ADMIN_PASSWORD` : ton mot de passe organisateur (obligatoire)
    - `SECRET_KEY` : longue chaîne aléatoire (`python3 -c "import secrets;print(secrets.token_hex(32))"`)
-   - `DEADLINE` (optionnel) : fin des inscriptions, défaut `2026-12-13T23:59:59` (heure du Cameroun)
+   - `ADMIN_USER` (optionnel, défaut `Admin`) : nom d'utilisateur de l'administrateur (mot de passe = `ADMIN_PASSWORD`)
+   - `COMPTES` (optionnel) : opérateurs, format `Marie=<hash>;Paul=<hash>` (hash werkzeug : `python -c "from werkzeug.security import generate_password_hash as g; print(g('motdepasse'))"`)
+   - `DEADLINE` (optionnel) : fin des inscriptions, défaut `2026-12-20T23:59:59` (heure du Cameroun)
    - `NUM_PAIEMENT` : ex. `+237 6XX XXX XXX`
 5. Deploy. La table est créée automatiquement au premier accès.
 

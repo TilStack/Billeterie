@@ -18,6 +18,8 @@ from PIL import Image, ImageDraw, ImageFont
 from flask import (Flask, Response, abort, g, redirect, render_template_string,
                    request, send_file, session, url_for)
 from markupsafe import Markup
+from werkzeug.security import check_password_hash
+import time
 from openpyxl import Workbook
 
 PRIX = 5000
@@ -26,12 +28,12 @@ PRIX_COMITE = 10000
 
 def prix_de(cat):
     return PRIX_COMITE if cat == "Comité" else PRIX
-# Code du responsable pour annuler une validation (sinon : mot de passe admin).
-RESP_PASSWORD = os.environ.get("RESP_PASSWORD") or None
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "blanc2026")
+ADMIN_USER = os.environ.get("ADMIN_USER", "Admin")
+# Opérateurs (validation des paiements) : COMPTES="Marie=<hash>;Paul=<hash>" (hash werkzeug, jamais le mot de passe en clair)
 TZ = ZoneInfo("Africa/Douala")
-# Fin des inscriptions : 13 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-13T23:59:59
-DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-13T23:59:59")).replace(tzinfo=TZ)
+# Fin des inscriptions : dimanche 20 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-20T23:59:59
+DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-20T23:59:59")).replace(tzinfo=TZ)
 NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")
 DB = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "participants.db"))
 
@@ -183,11 +185,44 @@ def now():
     return datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def comptes():
+    """{nom en minuscules: (nom affiché, hash du mot de passe)}"""
+    out = {}
+    for part in os.environ.get("COMPTES", "").split(";"):
+        if "=" in part:
+            n, h = part.split("=", 1)
+            if n.strip() and h.strip():
+                out[n.strip().lower()] = (n.strip(), h.strip())
+    return out
+
+
+def authentifier(user, pw):
+    u = user.strip().lower()
+    if u == ADMIN_USER.lower():
+        return (ADMIN_USER, "admin") if hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()) else None
+    c = comptes().get(u)
+    if c and check_password_hash(c[1], pw):
+        return (c[0], "operateur")
+    return None
+
+
 def admin_required(f):
     @wraps(f)
     def w(*a, **k):
-        if not (session.get("admin") and session.get("op")):
+        if not (session.get("admin") and session.get("op") and session.get("role")):
             return redirect(url_for("login"))
+        return f(*a, **k)
+    return w
+
+
+def admin_only(f):
+    """Réservé à l'administrateur (vider la liste, annuler une validation)."""
+    @wraps(f)
+    @admin_required
+    def w(*a, **k):
+        if session.get("role") != "admin":
+            session["msg"] = str(T("Action réservée à l'administrateur.", "Action reserved for the administrator."))
+            return redirect(url_for("admin"))
         return f(*a, **k)
     return w
 
@@ -322,6 +357,7 @@ label.ch{display:block}
 .choix em{display:block;font-style:normal;color:#8a6414;font-weight:600}
 .choix input:checked+span{border-color:var(--or);background:#fff7dc;box-shadow:0 0 0 3px #e6c56955}
 .choix input:focus-visible+span{outline:2px solid var(--or)}
+.hint{display:block;margin:-4px 0 10px;color:#6b5a24}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
@@ -354,7 +390,7 @@ def accueil():
     if not ouvert():
         return page(render_template_string("""<p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p><h1>TOUT EN BLANC</h1>
 <div class="card center"><h2>{{ T('Inscriptions closes','Registration is closed') }}</h2>
-<p>{{ T('Les inscriptions se sont terminées le 13 déc. 2026. Pour toute question :','Registration ended on 13 Dec 2026. For any question:') }} {{ num }}</p></div>""", num=NUM_PAIEMENT))
+<p>{{ T('Les inscriptions se sont terminées le 20 déc. 2026. Pour toute question :','Registration ended on 20 Dec 2026. For any question:') }} {{ num }}</p></div>""", num=NUM_PAIEMENT))
     if request.method == "POST":
         nom = request.form["nom"].strip()
         tel = request.form["telephone"].strip()
@@ -378,13 +414,14 @@ def accueil():
 <div class="badge duo"><span>5 000<small>F · Standard</small></span><span>10 000<small>F · {{ T("Comité","Committee") }}</small></span></div>
 {{ compte|safe }}
 <div class="card">
-<b>{{ T('Réserve ta place','Book your spot') }}</b> <small>({{ T("jusqu'au 13 déc. à minuit",'until Dec 13 at midnight') }})</small>
+<b>{{ T('Réserve ta place','Book your spot') }}</b> <small>({{ T("jusqu'au dimanche 20 déc. à minuit",'until Sunday, Dec 20 at midnight') }})</small>
 <form method="post">
 <label>{{ T('Type de billet','Ticket type') }}</label>
 <div class="choix">
 <label><input type="radio" name="categorie" value="Standard" checked><span><b>{{ T('Billet Standard','Standard ticket') }}</b><em>{{ '{:,}'.format(prix).replace(',',' ') }} F CFA</em></span></label>
 <label><input type="radio" name="categorie" value="Comité"><span><b>{{ T('Billet Comité','Committee ticket') }}</b><em>{{ '{:,}'.format(prix_c).replace(',',' ') }} F CFA</em></span></label></div>
-<label>{{ T('Nom complet','Full name') }}</label><input name="nom" required>
+<label>{{ T('Nom et prénom','First and last name') }}</label><input name="nom" required autocomplete="name" placeholder="{{ T('Ex. : Jean Mballa','e.g. Jean Mballa') }}">
+<small class="hint">{{ T("Inscris-toi avec ton <b>nom et prénom tels qu'on te connaît</b>, pour éviter toute confusion.",'Register with your <b>first and last name as people know you</b>, to avoid any confusion.') }}</small>
 <label>{{ T('Téléphone (WhatsApp)','Phone (WhatsApp)') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX">
 {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
 <button>{{ T('Continuer','Continue') }}</button></form></div>
@@ -514,22 +551,24 @@ def qr(code):
 def login():
     err = ""
     if request.method == "POST":
-        op = request.form.get("op", "").strip()[:40]
-        if request.form["pw"] == ADMIN_PASSWORD and op:
+        ok = authentifier(request.form.get("user", "")[:40], request.form.get("pw", ""))
+        if ok:
+            session.clear()
             session["admin"] = True
-            session["op"] = op
+            session["op"], session["role"] = ok
             return redirect(url_for("admin"))
-        err = T("Mot de passe incorrect ou nom manquant", "Incorrect password or missing name")
+        time.sleep(0.6)
+        err = T("Nom d'utilisateur ou mot de passe incorrect", "Incorrect username or password")
     return page(render_template_string("""<h1>{{ T('Organisateurs','Organizers') }}</h1><div class="card"><form method="post">
-<label>{{ T('Votre nom (apparaîtra dans « Validé par »)','Your name (shown in “Validated by”)') }}</label>
-<input name="op" required maxlength="40" autocomplete="name" value="{{ op }}" autofocus>
+<label>{{ T("Nom d'utilisateur",'Username') }}</label>
+<input name="user" required maxlength="40" autocomplete="username" autocapitalize="none" value="{{ op }}" autofocus>
 <label>{{ T('Mot de passe','Password') }}</label>
 <div style="position:relative"><input type="password" name="pw" id="pw" style="padding-right:56px">
 <button type="button" id="eye" aria-label="{{ T('Afficher le mot de passe','Show password') }}" title="{{ T('Afficher / masquer','Show / hide') }}"
  style="position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px;background:none;color:#1b1b1b;font-size:1.3rem;border-radius:8px">👁</button></div>
 <script>document.getElementById('eye').onclick=function(){var i=document.getElementById('pw'),h=i.type==='password';
 i.type=h?'text':'password';this.textContent=h?'🙈':'👁';this.setAttribute('aria-label',h?'{{ T('Masquer le mot de passe','Hide password') }}':'{{ T('Afficher le mot de passe','Show password') }}')}</script>
-<p class="err">{{ err }}</p><button>{{ T('Entrer','Enter') }}</button></form></div>""", err=err, op=request.form.get("op", "")))
+<p class="err">{{ err }}</p><button>{{ T('Entrer','Enter') }}</button></form></div>""", err=err, op=request.form.get("user", "")))
 
 
 def cle_alpha(r):
@@ -603,7 +642,7 @@ def admin():
 <a class="btn scan" href="{{ url_for('scan') }}">{{ T("📷 Scanner à l'entrée",'📷 Entrance scanner') }}</a>
 <a class="btn xl" href="{{ url_for('export', f=f) }}">{{ T('📊 Fichier Excel','📊 Excel file') }}{% if f %}<br><small>{{ {'payes':T('(payés)','(paid)'),'cp':T('(comité payés)','(paid committee)'),'np':T('(non payés)','(unpaid)')}[f] }}</small>{% endif %}</a>
 <a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
-<a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>
+{% if role=='admin' %}<a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>{% endif %}
 <a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }} ({{ op }})</a></div>
 {% if msg %}<div class="card" style="border-color:var(--or);font-weight:600">{{ msg }}</div>{% endif %}
 <div class="stats">
@@ -643,8 +682,8 @@ def admin():
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
-<form method="post" action="{{ url_for('annuler', pid=r.id) }}" onsubmit='var c=prompt({{ T("Annuler la validation de","Cancel the validation of")|tojson }} + " " + {{ r.nom|tojson }} + "\\n\\n" + {{ T("Le billet sera invalidé et la personne repassera en « non payé ». Saisis le code du responsable :","The ticket will be void and the person goes back to unpaid. Enter the supervisor code:")|tojson }});if(!c)return false;this.code.value=c;return true'>
-<input type="hidden" name="code"><button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>
+{% if role=='admin' %}<form method="post" action="{{ url_for('annuler', pid=r.id) }}" onsubmit='return confirm({{ T("Annuler la validation de","Cancel the validation of")|tojson }} + " " + {{ r.nom|tojson }} + " ?\\n\\n" + {{ T("Le billet sera invalidé et la personne repassera en « non payé ».","The ticket will be void and the person goes back to unpaid.")|tojson }})'>
+<button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>{% endif %}
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}"
  onsubmit='return confirm({{ T("Valider le paiement de","Confirm the payment of")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ?\\n\\n" + this.montant.value + " F CFA · " + this.categorie.value + " · " + this.mode.value + "\\n\\n" + {{ T("Vérifie bien le SMS de paiement. Une fois validé, ce participant ne pourra plus être supprimé.", "Check the payment SMS carefully. Once validated, this participant can no longer be deleted.")|tojson }})'>
 <select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
@@ -655,7 +694,7 @@ def admin():
 {% if r.statut!='paye' %}<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit='return confirm({{ T("Supprimer","Delete")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ? " + {{ T("Action définitive.","This cannot be undone.")|tojson }})'>
 <button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form>{% endif %}</div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", ""), msg=session.pop("msg", "")), "wide")
+        rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", ""), msg=session.pop("msg", ""), role=session.get("role")), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
@@ -691,13 +730,9 @@ def modifier_montant(pid):
 
 
 @app.route("/admin/annuler/<int:pid>", methods=["POST"])
-@admin_required
+@admin_only
 def annuler(pid):
     """Annule la validation d'un paiement : retour à « non payé », billet invalidé."""
-    attendu = RESP_PASSWORD or ADMIN_PASSWORD
-    if not hmac.compare_digest(request.form.get("code", "").encode(), attendu.encode()):
-        session["msg"] = str(T("Code responsable incorrect : validation non annulée.", "Wrong supervisor code: validation not cancelled."))
-        return redirect(url_for("admin"))
     p = db().execute("SELECT nom FROM participants WHERE id=? AND statut='paye'", (pid,)).fetchone()
     if p:
         db().execute("""UPDATE participants SET statut='en_attente', montant=NULL, mode_paiement=NULL, ref_paiement=NULL,
@@ -717,7 +752,7 @@ def supprimer(pid):
 
 
 @app.route("/admin/vider", methods=["GET", "POST"])
-@admin_required
+@admin_only
 def vider():
     n = db().execute("SELECT COUNT(*) n FROM participants").fetchone()["n"]
     err = ""

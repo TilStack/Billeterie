@@ -10,18 +10,23 @@ Le site existe en **français et en anglais** (boutons **FR | EN**) et propose t
 1. Ouvrir le site et choisir son **type de billet** :
    - **Billet Standard : 5 000 F CFA**
    - **Billet Comité : 10 000 F CFA**
-2. Saisir son **nom** et son **téléphone WhatsApp**, puis cliquer sur « Continuer ».
+2. Saisir son **nom et prénom tels qu'on le connaît** (pour éviter toute confusion) et son **téléphone WhatsApp**, puis cliquer sur « Continuer ».
 3. Un code **TB-XXXX** s'affiche avec le **montant exact** à payer : envoyer ce montant en Mobile Money au **+237 675-137-234** en mettant le code dans le motif. Le bouton « Copier la référence » facilite la saisie.
 4. Cliquer sur « J'ai payé — prévenir l'organisateur » (message WhatsApp déjà prêt).
 5. Après confirmation, le billet (image avec QR code) est reçu sur WhatsApp, ou apparaît sur la page du code TB-XXXX (bouton « Actualiser »). **Le présenter à l'entrée.**
 
-Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment le **13 décembre à minuit** (un compte à rebours est affiché sur le site).
+Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment le **dimanche 20 décembre à minuit** (un compte à rebours est affiché sur le site).
 
 ## 2. Pour les organisateurs
 ### Se connecter
+Chaque personne a **son propre nom d'utilisateur et son mot de passe** (remis individuellement, à ne pas partager).
 1. Ouvrir `/admin/login`.
-2. Saisir **votre prénom** dans « Nom de l'opérateur » : il est enregistré dans la colonne **Validé par** pour chaque paiement que vous validez (traçabilité).
-3. Saisir le mot de passe (l'œil 👁 permet de le voir), puis « Entrer ».
+2. Saisir son nom d'utilisateur et son mot de passe (l'œil 👁 permet de le voir), puis « Entrer ».
+3. Le nom d'utilisateur est enregistré dans la colonne **Validé par** pour chaque paiement validé.
+
+**Deux profils :**
+- **Opérateur** (validation des paiements) : voir la liste, ajouter, valider un paiement, modifier montant/catégorie, supprimer un participant non payé, scanner, télécharger l'Excel.
+- **Administrateur** : tout ce que fait l'opérateur, plus **↩ Annuler la validation** et **🧹 Vider la liste** (ces deux boutons n'existent pas pour les opérateurs).
 
 ### Confirmer un paiement
 1. Rechercher le code **TB-XXXX** ou le nom/téléphone.
@@ -33,8 +38,8 @@ Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment l
 ### Inscrire quelqu'un qui paie en espèces
 Section « Ajouter un participant déjà payé » → nom, téléphone, montant, catégorie → **Créer + billet**.
 
-### Annuler une validation (responsable uniquement)
-Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande le **code du responsable** (par défaut le mot de passe admin, ou le code `RESP_PASSWORD` s'il a été défini sur Vercel). La personne repasse en « non payé », son **billet est invalidé** et la ligne peut alors être supprimée ou re-validée.
+### Annuler une validation (administrateur uniquement)
+Sur une ligne **PAYÉ**, **↩ Annuler la validation** (visible seulement pour l'administrateur) demande une confirmation. La personne repasse en « non payé », son **billet est invalidé** et la ligne peut alors être supprimée ou re-validée.
 
 ### Corriger un paiement déjà validé
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
@@ -59,7 +64,7 @@ Le bouton **Fichier Excel** télécharge **la liste affichée** (son libellé in
 ### Fichier Excel
 Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les données à jour. Colonnes : Réf, Nom, Téléphone, Inscrit le, Statut, Catégorie, Montant, Mode, ID transaction, Validé le, Validé par, Code billet, Entré le. Re-télécharger pour obtenir les derniers inscrits.
 
-**Vider la liste** : télécharger d'abord l'Excel de sauvegarde, puis taper **VIDER** (ou **CLEAR** en anglais). Action définitive.
+**Vider la liste** (administrateur) : télécharger d'abord l'Excel de sauvegarde, puis taper **VIDER** (ou **CLEAR** en anglais). Action définitive.
 
 ### Le soir de la soirée (entrée)
 1. Ouvrir **Scanner à l'entrée** sur un téléphone (autoriser la caméra).
@@ -72,6 +77,6 @@ Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les donn
 - **Mauvais montant ou mauvaise catégorie** : utiliser **✎ Modifier** sur la ligne.
 - **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
 - **Doublon** : supprimer la ligne **non payée** en trop.
-- **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou demander au responsable de cliquer sur **↩ Annuler la validation** (voir plus bas).
+- **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou demander à l'administrateur de cliquer sur **↩ Annuler la validation** (voir plus bas).
 - **« Ce nom est déjà enregistré »** : un même nom ne peut être inscrit qu'une seule fois (accents, majuscules et espaces en trop sont ignorés). Pour inscrire une autre personne du même nom, ajouter un élément distinctif (ex. une initiale : « Robinson K. »), ou supprimer l'inscription **non payée** existante si c'est une erreur.
 - Contact organisateur : **+237 675-137-234**.
