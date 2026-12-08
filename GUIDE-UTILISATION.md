@@ -4,35 +4,57 @@ Site : https://billeterie-six.vercel.app
 Espace organisateurs : https://billeterie-six.vercel.app/admin/login
 (le mot de passe est donné séparément par le responsable — ne le partage jamais publiquement)
 
-## 1. Pour les participants (lien à partager)
-1. Ouvrir le site, saisir **nom** et **téléphone WhatsApp**, cliquer sur « Continuer ».
-2. Un code **TB-XXXX** s'affiche : envoyer **5 000 F** en Mobile Money au **+237 675-137-234** en mettant ce code dans le motif.
-3. Cliquer sur « J'ai payé — prévenir l'organisateur » (message WhatsApp déjà prêt).
-4. Après confirmation, le billet (image avec QR code) est reçu sur WhatsApp. **Le présenter à l'entrée.**
+Le site existe en **français et en anglais** (boutons **FR | EN**) et propose trois fonds au choix (bouton 🎨 : doré, blanc, nuit). Ces boutons sont en haut à droite de chaque page.
 
-Les inscriptions ferment le **13 décembre à minuit**.
+## 1. Pour les participants (lien à partager)
+1. Ouvrir le site et choisir son **type de billet** :
+   - **Billet Standard : 5 000 F CFA**
+   - **Billet Comité : 10 000 F CFA**
+2. Saisir son **nom** et son **téléphone WhatsApp**, puis cliquer sur « Continuer ».
+3. Un code **TB-XXXX** s'affiche avec le **montant exact** à payer : envoyer ce montant en Mobile Money au **+237 675-137-234** en mettant le code dans le motif. Le bouton « Copier la référence » facilite la saisie.
+4. Cliquer sur « J'ai payé — prévenir l'organisateur » (message WhatsApp déjà prêt).
+5. Après confirmation, le billet (image avec QR code) est reçu sur WhatsApp, ou apparaît sur la page du code TB-XXXX (bouton « Actualiser »). **Le présenter à l'entrée.**
+
+Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment le **13 décembre à minuit** (un compte à rebours est affiché sur le site).
 
 ## 2. Pour les organisateurs
+### Se connecter
+1. Ouvrir `/admin/login`.
+2. Saisir **votre prénom** dans « Nom de l'opérateur » : il est enregistré dans la colonne **Validé par** pour chaque paiement que vous validez (traçabilité).
+3. Saisir le mot de passe (l'œil 👁 permet de le voir), puis « Entrer ».
+
 ### Confirmer un paiement
-1. Se connecter sur `/admin/login` (l'œil 👁 permet de voir le mot de passe).
-2. Rechercher le code **TB-XXXX** ou le nom/téléphone.
-3. Vérifier le SMS de paiement, choisir le mode (MTN / Orange / Espèces), saisir l'ID de transaction si possible, cliquer sur **✔ Payé**.
+1. Rechercher le code **TB-XXXX** ou le nom/téléphone.
+2. Vérifier le SMS de paiement. La **catégorie** (Standard / Comité) et le **montant** (5 000 / 10 000) sont déjà pré-remplis d'après le billet choisi à l'inscription ; les corriger si le montant réellement reçu est différent.
+3. Choisir le mode (MTN / Orange / Espèces), saisir l'ID de transaction si possible, cliquer sur **✔ Payé**.
 4. Cliquer sur **WhatsApp** : le message avec le lien du billet est prêt, il suffit d'envoyer.
 
 ### Inscrire quelqu'un qui paie en espèces
-Section « Ajouter un participant déjà payé » → nom + téléphone → **Créer + billet**.
+Section « Ajouter un participant déjà payé » → nom, téléphone, montant, catégorie → **Créer + billet**.
+
+### Corriger un paiement déjà validé
+Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
 
 ### Lire la liste
-- Pastille verte **✔ PAYÉ** / rouge **✖ NON PAYÉ**, et **🚪 Entré** avec l'heure.
-- Filtres : Tous / Payés / Non payés. Liste classée par ordre alphabétique.
-- **Supprimer** retire une personne (même payée : son billet devient invalide).
+- Pastille verte **✔ PAYÉ** / rouge **✖ NON PAYÉ**, **★ Comité** pour les billets Comité, **Validé par** (nom de l'opérateur) et **🚪 Entré** avec l'heure.
+- Les cartes en haut affichent les totaux (inscrits, payés, caisse, entrés) et le détail Comité / Standard.
+- Filtres : Tous / Payés / Non payés / Comité, et recherche par nom, téléphone ou référence. Liste classée par ordre alphabétique.
+- **Supprimer** retire une personne (même payée : son billet devient invalide et elle disparaît de l'Excel).
 
 ### Fichier Excel
-Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les données à jour. Re-télécharger pour obtenir les derniers inscrits.
-**Vider la liste** : télécharger d'abord l'Excel de sauvegarde, puis taper VIDER. Action définitive.
+Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les données à jour. Colonnes : Réf, Nom, Téléphone, Inscrit le, Statut, Catégorie, Montant, Mode, ID transaction, Validé le, Validé par, Code billet, Entré le. Re-télécharger pour obtenir les derniers inscrits.
+
+**Vider la liste** : télécharger d'abord l'Excel de sauvegarde, puis taper **VIDER** (ou **CLEAR** en anglais). Action définitive.
 
 ### Le soir de la soirée (entrée)
 1. Ouvrir **Scanner à l'entrée** sur un téléphone (autoriser la caméra).
-2. Scanner le QR code du billet — ou prendre une photo du QR, ou taper le code.
+2. Scanner le QR code du billet — ou prendre une photo du QR, ou taper le code à 10 caractères.
 3. Si « ✔ Billet valide » : cliquer sur **✅ Valider l'entrée**.
 4. « ⚠ Déjà utilisé » ou « ❌ Billet invalide » : refuser l'entrée.
+
+## 3. En cas de problème
+- **Le participant a payé mais n'a pas de billet** : vérifier dans `/admin` que son paiement est bien validé (pastille verte), puis renvoyer le lien via **WhatsApp**.
+- **Mauvais montant ou mauvaise catégorie** : utiliser **✎ Modifier** sur la ligne.
+- **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
+- **Doublon** : supprimer la ligne en trop (la bonne ligne est celle qui est payée).
+- Contact organisateur : **+237 675-137-234**.
