@@ -449,34 +449,81 @@ def supprimer(pid):
 @admin_required
 def scan():
     return page("""<h1>Contrôle d'entrée</h1>
-<div class="card"><video id="v" style="width:100%;border-radius:10px" playsinline></video>
-<label>ou saisir le code</label><input id="c" placeholder="CODE DU BILLET" autocapitalize="characters">
-<button id="go">Vérifier</button><div id="res" class="big"></div></div>
+<div class="card center">
+<video id="v" style="width:100%;border-radius:10px;background:#000;min-height:200px" playsinline muted></video>
+<canvas id="cv" style="display:none"></canvas>
+<p id="cam" class="sub">📷 Démarrage de la caméra…</p>
+<button type="button" class="btn sm scan" id="restart">📷 Relancer la caméra</button>
+<label class="center">ou photographier / choisir l'image du QR code</label>
+<input type="file" id="img" accept="image/*" capture="environment">
+<label class="center">ou saisir le code du billet</label>
+<input id="c" placeholder="CODE DU BILLET" autocapitalize="characters" style="text-align:center;font-size:1.2rem;letter-spacing:.1em">
+<button type="button" class="btn xl" id="go" style="width:100%">🔍 Rechercher</button></div>
+<div id="res" class="card center" style="display:none"></div>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
-const res=document.getElementById('res');let busy=false;
-async function check(code){ if(busy||!code)return; busy=true;
- const r=await (await fetch('/admin/verifier',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})})).json();
- res.style.color=r.ok?'#0a7a2a':'#b00020'; res.textContent=r.message; if(navigator.vibrate)navigator.vibrate(r.ok?80:[80,60,80]);
- setTimeout(()=>busy=false,2000);}
-document.getElementById('go').onclick=()=>check(document.getElementById('c').value.trim().toUpperCase());
-if('BarcodeDetector' in window){navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(s=>{
- const v=document.getElementById('v');v.srcObject=s;v.play();const d=new BarcodeDetector({formats:['qr_code']});
- setInterval(async()=>{try{const b=await d.detect(v);if(b[0])check(b[0].rawValue.toUpperCase())}catch(e){}},400)}).catch(()=>{})}
+const $=id=>document.getElementById(id),res=$('res'),v=$('v'),cv=$('cv'),cam=$('cam');
+let busy=false,stream=null,last='';
+const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function norm(t){t=(t||'').trim();const m=t.match(/billet[/]([0-9A-Za-z]+)/);return (m?m[1]:t).toUpperCase()}
+async function api(code,valider){
+ return (await fetch('/admin/verifier',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,valider})})).json()}
+function show(r,code){
+ res.style.display='block';
+ const col=r.etat==='ok'?'#0a7a2a':r.etat==='deja'?'#d97706':'#b00020';
+ res.innerHTML='<div class="big" style="color:'+col+'">'+esc(r.message)+'</div>'+
+  (r.etat==='ok'?'<button type="button" class="btn xl" id="val" style="width:100%;font-size:1.2rem">✅ Valider l\'entrée de '+esc(r.nom)+'</button>':'')+
+  '<button type="button" class="btn out" id="next" style="width:100%">Scanner la personne suivante</button>';
+ if(navigator.vibrate)navigator.vibrate(r.etat==='ok'?80:[80,60,80]);
+ if($('val'))$('val').onclick=async()=>{const x=await api(code,true);
+   res.innerHTML='<div class="big" style="color:'+(x.ok?'#0a7a2a':'#b00020')+'">'+esc(x.message)+'</div><button type="button" class="btn out" id="next" style="width:100%">Scanner la personne suivante</button>';
+   $('next').onclick=reset};
+ $('next').onclick=reset}
+function reset(){res.style.display='none';$('c').value='';last='';busy=false}
+async function check(raw){const code=norm(raw);if(busy||!code||code===last)return;busy=true;last=code;
+ try{show(await api(code,false),code)}catch(e){res.style.display='block';res.textContent='Erreur réseau';busy=false}}
+$('go').onclick=()=>{busy=false;last='';check($('c').value)};
+$('c').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('go').click()}});
+const BD='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null;
+async function decode(src,w,h){
+ if(BD){try{const b=await BD.detect(src);if(b[0])return b[0].rawValue}catch(e){}}
+ if(window.jsQR){cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+  const q=jsQR(x.getImageData(0,0,w,h).data,w,h);if(q)return q.data}
+ return null}
+async function loop(){if(stream&&v.videoWidth&&!busy){const t=await decode(v,v.videoWidth,v.videoHeight);if(t)check(t)}
+ if(stream)setTimeout(loop,250)}
+async function start(){
+ try{if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  v.srcObject=stream;await v.play();cam.textContent='Place le QR code devant la caméra';loop()}
+ catch(e){stream=null;cam.textContent='Caméra indisponible (HTTPS + autorisation requis) — utilise la photo ou le code.'}}
+$('restart').onclick=start;
+$('img').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ const im=new Image();im.src=URL.createObjectURL(f);await im.decode();
+ let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,1200/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+ const t=await decode(im,w,h);busy=false;last='';
+ if(t)check(t);else{res.style.display='block';res.innerHTML='<div class="big" style="color:#b00020">QR code non lu — réessaie ou tape le code</div>'}
+ e.target.value=''};
+start();
 </script>""")
 
 
 @app.route("/admin/verifier", methods=["POST"])
 @admin_required
 def verifier():
-    code = (request.get_json(silent=True) or {}).get("code", "").strip().upper()
+    d = request.get_json(silent=True) or {}
+    code = str(d.get("code", "")).strip().upper()
     p = db().execute("SELECT * FROM participants WHERE code=?", (code,)).fetchone()
     if not p:
-        return {"ok": False, "message": "❌ Billet invalide"}
+        return {"ok": False, "etat": "invalide", "message": "❌ Billet invalide"}
     if p["entre_le"]:
-        return {"ok": False, "message": f"⚠ Déjà utilisé ({p['nom']}) à {p['entre_le'][11:16]}"}
-    db().execute("UPDATE participants SET entre_le=? WHERE id=?", (now(), p["id"]))
+        return {"ok": False, "etat": "deja", "nom": p["nom"],
+                "message": f"⚠ Déjà utilisé : {p['nom']} (entré à {p['entre_le'][11:16]})"}
+    if not d.get("valider"):
+        return {"ok": True, "etat": "ok", "nom": p["nom"], "message": f"✔ Billet valide : {p['nom']}"}
+    db().execute("UPDATE participants SET entre_le=? WHERE id=? AND entre_le IS NULL", (now(), p["id"]))
     db().commit()
-    return {"ok": True, "message": f"✅ Bienvenue {p['nom']}"}
+    return {"ok": True, "etat": "valide", "nom": p["nom"], "message": f"✅ Entrée validée : {p['nom']}"}
 
 
 @app.route("/admin/export.xlsx")
