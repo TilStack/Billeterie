@@ -1,0 +1,468 @@
+"""Billetterie - Soirée Tout en Blanc (Jeunesse de Kotto Bonamoussadi)
+
+Flux :
+ 1. Le participant se pré-enregistre (statut « en attente »), aucun billet.
+ 2. Il paie 5 000 F CFA en Mobile Money avec sa référence.
+ 3. L'organisateur valide le paiement -> le billet (QR) est généré.
+ 4. À l'entrée, on scanne le QR : un billet ne passe qu'une seule fois.
+"""
+import io, os, secrets, sqlite3
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from functools import wraps
+from urllib.parse import quote
+
+import qrcode
+from PIL import Image, ImageDraw, ImageFont
+from flask import (Flask, Response, abort, g, redirect, render_template_string,
+                   request, send_file, session, url_for)
+from openpyxl import Workbook
+
+PRIX = 5000
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "blanc2026")
+TZ = ZoneInfo("Africa/Douala")
+# Fin des inscriptions : 13 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-13T23:59:59
+DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-13T23:59:59")).replace(tzinfo=TZ)
+NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")
+DB = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "participants.db"))
+
+app = Flask(__name__)
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+app.secret_key = os.environ.get("SECRET_KEY", "dev-seulement")
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")))
+if os.environ.get("VERCEL") and (ADMIN_PASSWORD == "blanc2026" or app.secret_key == "dev-seulement"):
+    raise RuntimeError("Définis ADMIN_PASSWORD et SECRET_KEY dans les variables d'environnement Vercel.")
+
+
+# ---------- base de données ----------
+# En production (Vercel) : Postgres via DATABASE_URL. En local : SQLite.
+DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+PG = bool(DATABASE_URL)
+_schema_ok = False
+
+SCHEMA = """CREATE TABLE IF NOT EXISTS participants(
+    id {pk},
+    ref TEXT UNIQUE NOT NULL,
+    nom TEXT NOT NULL,
+    telephone TEXT NOT NULL,
+    cree_le TEXT NOT NULL,
+    statut TEXT NOT NULL DEFAULT 'en_attente',
+    montant INTEGER,
+    mode_paiement TEXT,
+    ref_paiement TEXT,
+    valide_le TEXT,
+    code TEXT UNIQUE,
+    entre_le TEXT)"""
+
+
+class Conn:
+    """Mince couche commune SQLite / Postgres (placeholders ?)."""
+
+    def __init__(self):
+        if PG:
+            import psycopg
+            from psycopg.rows import dict_row
+            self.con = psycopg.connect(DATABASE_URL, row_factory=dict_row, prepare_threshold=None)
+        else:
+            self.con = sqlite3.connect(DB)
+            self.con.row_factory = sqlite3.Row
+
+    def execute(self, sql, params=()):
+        if PG:
+            sql = sql.replace("?", "%s")
+        return self.con.execute(sql, params)
+
+    def insert(self, sql, params):
+        """INSERT -> id de la ligne créée."""
+        if PG:
+            return self.con.execute(sql.replace("?", "%s") + " RETURNING id", params).fetchone()["id"]
+        return self.con.execute(sql, params).lastrowid
+
+    def commit(self):
+        self.con.commit()
+
+    def close(self):
+        self.con.close()
+
+
+def db():
+    global _schema_ok
+    if "db" not in g:
+        g.db = Conn()
+        if not _schema_ok:
+            g.db.execute(SCHEMA.format(pk="SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"))
+            g.db.commit()
+            _schema_ok = True
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_):
+    d = g.pop("db", None)
+    if d:
+        d.close()
+
+
+def ouvert():
+    return datetime.now(TZ) <= DEADLINE
+
+
+COMPTE = """<div class="card center" id="cd" data-end="{{ end }}"><div class="sub">Fin des inscriptions dans</div>
+<div class="big" id="cdv">--</div></div>
+<script>
+(function(){const el=document.getElementById('cdv'),end=+document.getElementById('cd').dataset.end;
+function t(){let s=Math.floor((end-Date.now())/1000);if(s<=0){location.reload();return}
+const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
+el.textContent=d+'j '+String(h).padStart(2,'0')+'h '+String(m).padStart(2,'0')+'m '+String(x).padStart(2,'0')+'s'}
+t();setInterval(t,1000)})();
+</script>"""
+
+
+def now():
+    return datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def admin_required(f):
+    @wraps(f)
+    def w(*a, **k):
+        if not session.get("admin"):
+            return redirect(url_for("login"))
+        return f(*a, **k)
+    return w
+
+
+def emettre_billet(pid, montant, mode, ref_paiement):
+    code = secrets.token_hex(5).upper()  # 10 caractères, impossible à deviner
+    db().execute("""UPDATE participants SET statut='paye', montant=?, mode_paiement=?,
+                    ref_paiement=?, valide_le=?, code=? WHERE id=?""",
+                 (montant, mode, ref_paiement, now(), code, pid))
+    db().commit()
+    return code
+
+
+# ---------- gabarits ----------
+BASE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soirée Tout en Blanc 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--or:#b8892b;--or2:#e6c569;--noir:#1b1b1b;--ivoire:#fdfaf2}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,Georgia,sans-serif;color:var(--noir);min-height:100vh;
+background:radial-gradient(circle at 50% 0,#fff 0,#fbf5e3 55%,#f1e3b8 100%) fixed}
+.wrap{max-width:560px;margin:0 auto;padding:22px 18px 60px}
+h1{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:2.3rem;line-height:1.05;margin:.1em 0 .2em;text-align:center;
+background:linear-gradient(180deg,#f3d77a,#b8892b 55%,#8a6414);-webkit-background-clip:text;background-clip:text;color:transparent;
+filter:drop-shadow(0 2px 0 #fff8)}
+.script{font-family:'Great Vibes',cursive;font-size:2rem;text-align:center;color:#a87c1f;margin:.2em 0 0}
+.sub{text-align:center;letter-spacing:.18em;font-size:.72rem;text-transform:uppercase;font-weight:600}
+.sub a{color:var(--or)}
+.date{display:flex;justify-content:center;gap:10px;margin:14px 0}
+.pill{background:var(--noir);color:var(--or2);padding:8px 16px;border-radius:999px;font-weight:600;font-size:.85rem}
+.badge{width:96px;height:96px;border-radius:50%;margin:10px auto;background:var(--noir);color:#fff;border:4px double var(--or2);
+display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Cinzel,serif;font-weight:800;font-size:1.3rem;box-shadow:0 0 0 5px var(--or2)}
+.badge small{font-family:Poppins;font-size:.6rem;font-weight:600;color:var(--or2)}
+.card{background:#fffdf7;border:1.5px solid var(--or2);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 8px 24px #b8892b2e}
+label{display:block;margin:12px 0 4px;font-weight:600;font-size:.85rem}
+input,select{width:100%;padding:12px;border:1px solid #d9c892;border-radius:10px;font-size:1rem;background:#fff;font-family:inherit}
+button,.btn{display:inline-block;background:var(--noir);color:var(--or2);border:0;border-radius:999px;padding:13px 26px;font-size:1rem;
+cursor:pointer;text-decoration:none;margin-top:14px;font-family:inherit;font-weight:600}
+.btn.or{background:linear-gradient(180deg,#e6c569,#b8892b);color:#fff}.btn.sm{padding:6px 14px;font-size:.8rem;margin:0}
+.btn.wa{background:#25d366;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:.82rem}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+.tag{padding:2px 8px;border-radius:99px;font-size:.72rem}.att{background:#fff1c9}.ok{background:#d6f3dc}.in{background:#cfe3ff}
+.err{color:#a00}.big{font-size:1.5rem;text-align:center;margin:8px 0;font-family:Cinzel,serif}
+.wide{max-width:980px}.center{text-align:center}
+.verse{font-family:'Great Vibes',cursive;font-size:1.25rem;text-align:center;color:#6b5314;margin-top:22px}
+@media print{.noprint{display:none}}
+</style></head><body><div class="wrap {{ cls or '' }}">
+{{ body|safe }}
+</div></body></html>"""
+
+
+def page(body, cls=""):
+    return render_template_string(BASE, body=body, cls=cls)
+
+
+# ---------- public ----------
+@app.route("/", methods=["GET", "POST"])
+def accueil():
+    erreur = ""
+    if not ouvert():
+        return page("""<p class="script">Soirée de célébration</p><h1>TOUT EN BLANC</h1>
+<div class="card center"><h2>Inscriptions closes</h2>
+<p>Les inscriptions se sont terminées le 13 déc. 2026. Pour toute question : """ + NUM_PAIEMENT + """</p></div>""")
+    if request.method == "POST":
+        nom = request.form["nom"].strip()
+        tel = request.form["telephone"].strip()
+        if len(nom) < 3 or len(tel) < 8:
+            erreur = "Nom et numéro de téléphone valides requis."
+        else:
+            ref = "TB-" + secrets.token_hex(2).upper()
+            db().execute("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
+                         (ref, nom, tel, now()))
+            db().commit()
+            return redirect(url_for("demande", ref=ref))
+    return page(render_template_string("""
+<p class="sub">La Jeunesse de<br><b style="font-size:1.05rem;letter-spacing:.2em">Kotto Bonamoussadi</b><br>présente · édition 2026</p>
+<p class="script">Soirée de célébration</p>
+<h1>TOUT EN BLANC</h1>
+<div class="date"><span class="pill">Jeudi 24 déc. 2026</span><span class="pill">22h → l'aube</span></div>
+<p class="sub">Jeux · Loisirs · Danse · Défilés</p>
+<div class="badge">5 000<small>F CFA</small></div>
+{{ compte|safe }}
+<div class="card">
+<b>Réserve ta place : {{ prix }} F CFA</b> <small>(jusqu'au 13 déc. à minuit)</small>
+<form method="post">
+<label>Nom complet</label><input name="nom" required>
+<label>Téléphone (WhatsApp)</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX">
+{% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
+<button>Continuer</button></form></div>
+<p class="sub">📍 À 100 m du Collège Pilote · Dress code #BLANC chic &amp; classe</p>
+<p class="verse">« L'Éternel a fait pour nous de grandes choses ; nous sommes dans la joie. » — Psaume 126:3</p>""", prix=PRIX, erreur=erreur,
+        compte=render_template_string(COMPTE, end=int(DEADLINE.timestamp() * 1000))))
+
+
+@app.route("/demande/<ref>")
+def demande(ref):
+    p = db().execute("SELECT * FROM participants WHERE ref=?", (ref,)).fetchone() or abort(404)
+    if p["statut"] == "paye":
+        return redirect(url_for("billet", code=p["code"]))
+    return page(render_template_string("""
+<h1>Presque fini, {{ p.nom.split()[0] }} !</h1>
+<div class="card">
+<p>1. Envoie <b>{{ prix }} F CFA</b> en Mobile Money au <b>{{ num }}</b></p>
+<p>2. Mets cette référence en motif/message :</p>
+<p class="big"><b>{{ p.ref }}</b></p>
+<p>3. Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.</p>
+<p><i>Sans paiement confirmé, aucun billet n'est délivré.</i></p>
+<a class="btn or" href="">Actualiser</a></div>""", p=p, prix=PRIX, num=NUM_PAIEMENT))
+
+
+@app.route("/billet/<code>")
+def billet(code):
+    p = db().execute("SELECT * FROM participants WHERE code=?", (code.upper(),)).fetchone() or abort(404)
+    return page(render_template_string("""
+<img src="{{ url_for('billet_png', code=p.code) }}" style="width:100%;border-radius:14px;box-shadow:0 8px 24px #b8892b44" alt="Billet">
+<div class="center noprint">
+<button class="btn wa" id="share">📲 Envoyer sur WhatsApp</button><br>
+<a class="btn or" href="{{ url_for('billet_png', code=p.code) }}?dl=1">⬇ Télécharger l'image</a>
+</div>
+<script>
+document.getElementById('share').onclick=async()=>{
+ const blob=await (await fetch("{{ url_for('billet_png', code=p.code) }}")).blob();
+ const f=new File([blob],"billet-tout-en-blanc.png",{type:"image/png"});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:"Mon billet - Soirée Tout en Blanc"});return}catch(e){return}}
+ window.open("https://wa.me/?text="+encodeURIComponent("Mon billet - Soirée Tout en Blanc : "+location.href));
+};
+</script>""", p=p))
+
+
+FONTS = os.path.join(os.path.dirname(__file__), "fonts")
+
+
+def _f(name, size):
+    return ImageFont.truetype(os.path.join(FONTS, name), size)
+
+
+def fabriquer_billet(p):
+    W, H = 1080, 1620
+    OR, OR2, NOIR = (184, 137, 43), (230, 197, 105), (27, 27, 27)
+    img = Image.new("RGB", (W, H), (253, 250, 242))
+    d = ImageDraw.Draw(img)
+    # dégradé ivoire
+    for y in range(H):
+        t = y / H
+        d.line([(0, y), (W, y)], fill=(int(255 - 12 * t), int(253 - 22 * t), int(246 - 50 * t)))
+    # cadre or double
+    d.rounded_rectangle((28, 28, W - 28, H - 28), 40, outline=OR, width=6)
+    d.rounded_rectangle((48, 48, W - 48, H - 48), 32, outline=OR2, width=2)
+
+    def centre(txt, y, font, fill, spacing=0):
+        w = d.textlength(txt, font=font) + spacing * (len(txt) - 1)
+        x = (W - w) / 2
+        for ch in txt:
+            d.text((x, y), ch, font=font, fill=fill)
+            x += d.textlength(ch, font=font) + spacing
+
+    centre("LA JEUNESSE DE", 100, _f("DejaVuSans-Bold.ttf", 26), NOIR, 6)
+    centre("KOTTO BONAMOUSSADI", 140, _f("DejaVuSerif-Bold.ttf", 40), NOIR, 4)
+    centre("Soirée de célébration", 215, _f("LiberationSerif-Italic.ttf", 64), OR)
+    # titre or avec ombre
+    t = _f("DejaVuSerif-Bold.ttf", 130)
+    for txt, y in (("TOUT EN", 290), ("BLANC", 420)):
+        w = d.textlength(txt, font=t)
+        d.text(((W - w) / 2 + 5, y + 5), txt, font=t, fill=(120, 85, 15))
+        d.text(((W - w) / 2, y), txt, font=t, fill=OR)
+    centre("BILLET DE CONFIRMATION", 590, _f("DejaVuSans-Bold.ttf", 30), NOIR, 5)
+    d.line((220, 650, W - 220, 650), fill=OR2, width=3)
+    # nom
+    nom = p["nom"].upper()
+    fn = _f("DejaVuSerif-Bold.ttf", 54)
+    while d.textlength(nom, font=fn) > W - 160 and fn.size > 28:
+        fn = _f("DejaVuSerif-Bold.ttf", fn.size - 2)
+    centre(nom, 690, fn, NOIR)
+    # QR dans cadre
+    qrimg = qrcode.make(p["code"], box_size=12, border=1).convert("RGB").resize((470, 470))
+    d.rounded_rectangle((W / 2 - 270, 770, W / 2 + 270, 1310), 30, fill="white", outline=OR2, width=5)
+    img.paste(qrimg, (int(W / 2 - 235), 805))
+    centre(p["code"], 1322, _f("DejaVuSerif-Bold.ttf", 46), NOIR, 8)
+    # bandeau info
+    d.rounded_rectangle((90, 1395, W - 90, 1465), 35, fill=NOIR)
+    centre("JEU. 24 DÉC. 2026  ·  22H  ·  DRESS CODE #BLANC", 1414, _f("DejaVuSans-Bold.ttf", 26), OR2)
+    centre("À 100 m du Collège Pilote  ·  Un seul passage par billet", 1485, _f("LiberationSerif-Italic.ttf", 32), (90, 70, 20))
+    centre(f"PAYÉ : {p['montant']} F CFA", 1530, _f("DejaVuSans-Bold.ttf", 26), OR)
+    return img
+
+
+@app.route("/billet/<code>.png")
+def billet_png(code):
+    p = db().execute("SELECT * FROM participants WHERE code=?", (code.upper(),)).fetchone() or abort(404)
+    buf = io.BytesIO()
+    fabriquer_billet(p).save(buf, "PNG")
+    buf.seek(0)
+    return send_file(buf, mimetype="image/png", as_attachment=bool(request.args.get("dl")),
+                     download_name=f"billet-{p['code']}.png")
+
+
+@app.route("/qr/<code>.png")
+def qr(code):
+    img = qrcode.make(code.upper(), box_size=8, border=2)
+    buf = io.BytesIO(); img.save(buf, "PNG"); buf.seek(0)
+    return send_file(buf, mimetype="image/png")
+
+
+# ---------- admin ----------
+@app.route("/admin/login", methods=["GET", "POST"])
+def login():
+    err = ""
+    if request.method == "POST":
+        if request.form["pw"] == ADMIN_PASSWORD:
+            session["admin"] = True
+            return redirect(url_for("admin"))
+        err = "Mot de passe incorrect"
+    return page(render_template_string("""<h1>Organisateurs</h1><div class="card"><form method="post">
+<label>Mot de passe</label><input type="password" name="pw" autofocus>
+<p class="err">{{ err }}</p><button>Entrer</button></form></div>""", err=err))
+
+
+def wa_link(r):
+    tel = "".join(c for c in r["telephone"] if c.isdigit())
+    if not tel.startswith("237"):
+        tel = "237" + tel
+    msg = (f"Bonjour {r['nom']}, ton paiement est confirmé ✔ Voici ton billet pour la soirée "
+           f"Tout en Blanc : {request.host_url}billet/{r['code']}")
+    return f"https://wa.me/{tel}?text={quote(msg)}"
+
+
+@app.route("/admin")
+@admin_required
+def admin():
+    q = request.args.get("q", "").strip()
+    rows = db().execute("""SELECT * FROM participants WHERE LOWER(nom) LIKE LOWER(?) OR telephone LIKE ? OR ref LIKE ?
+                           ORDER BY statut, id DESC""", (f"%{q}%",) * 3).fetchall()
+    st = db().execute("""SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN statut='paye' THEN 1 ELSE 0 END),0) payes, COALESCE(SUM(montant),0) caisse,
+                         COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres FROM participants""").fetchone()
+    return page(render_template_string("""
+<h1>Tableau de bord</h1>
+<p class="sub noprint"><a href="{{ url_for('scan') }}">📷 Scanner à l'entrée</a> ·
+<a href="{{ url_for('export') }}">⬇ Export Excel</a> · <a href="{{ url_for('logout') }}">Déconnexion</a></p>
+<div class="card">Inscrits : <b>{{ st.total }}</b> · Payés : <b>{{ st.payes or 0 }}</b> ·
+Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
+<div class="card"><b>Ajouter un participant déjà payé (espèces)</b>
+<form method="post" action="{{ url_for('ajout') }}">
+<input name="nom" placeholder="Nom" required style="margin-top:8px">
+<input name="telephone" placeholder="Téléphone" required style="margin-top:8px">
+<button class="btn sm" style="margin-top:8px">Créer + billet</button></form></div>
+<form><input name="q" value="{{ q }}" placeholder="Rechercher nom / tél / réf"></form>
+<table><tr><th>Réf</th><th>Nom</th><th>Statut</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
+<td>{% if r.entre_le %}<span class="tag in">entré</span>{% elif r.statut=='paye' %}<span class="tag ok">payé</span>
+{% else %}<span class="tag att">attente</span>{% endif %}</td>
+<td>{% if r.statut=='paye' %}<a href="{{ url_for('billet', code=r.code) }}">billet</a> · <a href="{{ url_for('billet_png', code=r.code) }}?dl=1">image</a><br>
+<a href="{{ wa(r) }}">WhatsApp</a>
+{% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
+<select name="mode" style="width:auto;padding:4px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
+<input name="refp" placeholder="ID transaction" style="width:110px;padding:4px">
+<button class="btn sm">✔ Payé</button></form>{% endif %}</td></tr>{% endfor %}</table>""",
+        rows=rows, st=st, q=q, wa=wa_link), "wide")
+
+
+@app.route("/admin/ajout", methods=["POST"])
+@admin_required
+def ajout():
+    ref = "TB-" + secrets.token_hex(2).upper()
+    pid = db().insert("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
+                      (ref, request.form["nom"].strip(), request.form["telephone"].strip(), now()))
+    emettre_billet(pid, PRIX, "Espèces", "")
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/valider/<int:pid>", methods=["POST"])
+@admin_required
+def valider(pid):
+    p = db().execute("SELECT statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
+    if p["statut"] != "paye":
+        emettre_billet(pid, PRIX, request.form.get("mode", ""), request.form.get("refp", "").strip())
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/scan")
+@admin_required
+def scan():
+    return page("""<h1>Contrôle d'entrée</h1>
+<div class="card"><video id="v" style="width:100%;border-radius:10px" playsinline></video>
+<label>ou saisir le code</label><input id="c" placeholder="CODE DU BILLET" autocapitalize="characters">
+<button id="go">Vérifier</button><div id="res" class="big"></div></div>
+<script>
+const res=document.getElementById('res');let busy=false;
+async function check(code){ if(busy||!code)return; busy=true;
+ const r=await (await fetch('/admin/verifier',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})})).json();
+ res.style.color=r.ok?'#0a7a2a':'#b00020'; res.textContent=r.message; if(navigator.vibrate)navigator.vibrate(r.ok?80:[80,60,80]);
+ setTimeout(()=>busy=false,2000);}
+document.getElementById('go').onclick=()=>check(document.getElementById('c').value.trim().toUpperCase());
+if('BarcodeDetector' in window){navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(s=>{
+ const v=document.getElementById('v');v.srcObject=s;v.play();const d=new BarcodeDetector({formats:['qr_code']});
+ setInterval(async()=>{try{const b=await d.detect(v);if(b[0])check(b[0].rawValue.toUpperCase())}catch(e){}},400)}).catch(()=>{})}
+</script>""")
+
+
+@app.route("/admin/verifier", methods=["POST"])
+@admin_required
+def verifier():
+    code = (request.get_json(silent=True) or {}).get("code", "").strip().upper()
+    p = db().execute("SELECT * FROM participants WHERE code=?", (code,)).fetchone()
+    if not p:
+        return {"ok": False, "message": "❌ Billet invalide"}
+    if p["entre_le"]:
+        return {"ok": False, "message": f"⚠ Déjà utilisé ({p['nom']}) à {p['entre_le'][11:16]}"}
+    db().execute("UPDATE participants SET entre_le=? WHERE id=?", (now(), p["id"]))
+    db().commit()
+    return {"ok": True, "message": f"✅ Bienvenue {p['nom']}"}
+
+
+@app.route("/admin/export.xlsx")
+@admin_required
+def export():
+    wb = Workbook(); ws = wb.active; ws.title = "Participants"
+    ws.append(["Réf", "Nom", "Téléphone", "Inscrit le", "Statut", "Montant (F CFA)", "Mode", "ID transaction",
+               "Validé le", "Code billet", "Entré le"])
+    for r in db().execute("SELECT * FROM participants ORDER BY id"):
+        ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"], r["statut"], r["montant"],
+                   r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
+    buf = io.BytesIO(); wb.save(buf)
+    return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=participants.xlsx"})
+
+
+@app.route("/admin/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("accueil"))
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
