@@ -17,6 +17,7 @@ import unicodedata
 from PIL import Image, ImageDraw, ImageFont
 from flask import (Flask, Response, abort, g, redirect, render_template_string,
                    request, send_file, session, url_for)
+from markupsafe import Markup
 from openpyxl import Workbook
 
 PRIX = 5000
@@ -106,17 +107,60 @@ def close_db(_):
         d.close()
 
 
+THEMES = ["or", "blanc", "nuit"]
+
+
+def lang():
+    return "en" if request.cookies.get("lang") == "en" else "fr"
+
+
+def theme():
+    t = request.cookies.get("theme")
+    return t if t in THEMES else "or"
+
+
+def T(fr, en):
+    """Texte dans la langue choisie (balises HTML autorisées : textes écrits ici uniquement)."""
+    return Markup(en if lang() == "en" else fr)
+
+
+@app.context_processor
+def _ctx():
+    return dict(T=T, lang=lang(), theme=theme())
+
+
+def _retour():
+    ref = request.referrer or ""
+    return ref if ref.startswith(request.host_url) else url_for("accueil")
+
+
+@app.route("/lang/<l>")
+def set_lang(l):
+    r = redirect(_retour())
+    r.set_cookie("lang", "en" if l == "en" else "fr", max_age=31536000, samesite="Lax")
+    return r
+
+
+@app.route("/theme/<t>")
+def set_theme(t):
+    if t == "next":
+        t = THEMES[(THEMES.index(theme()) + 1) % len(THEMES)]
+    r = redirect(_retour())
+    r.set_cookie("theme", t if t in THEMES else "or", max_age=31536000, samesite="Lax")
+    return r
+
+
 def ouvert():
     return datetime.now(TZ) <= DEADLINE
 
 
-COMPTE = """<div class="card center" id="cd" data-end="{{ end }}"><div class="sub">Fin des inscriptions dans</div>
+COMPTE = """<div class="card center" id="cd" data-end="{{ end }}" data-u="{{ T('j','d') }}"><div class="sub">{{ T('Fin des inscriptions dans','Registration closes in') }}</div>
 <div class="big" id="cdv">--</div></div>
 <script>
 (function(){const el=document.getElementById('cdv'),end=+document.getElementById('cd').dataset.end;
 function t(){let s=Math.floor((end-Date.now())/1000);if(s<=0){location.reload();return}
 const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
-el.textContent=d+'j '+String(h).padStart(2,'0')+'h '+String(m).padStart(2,'0')+'m '+String(x).padStart(2,'0')+'s'}
+el.textContent=d+document.getElementById('cd').dataset.u+' '+String(h).padStart(2,'0')+'h '+String(m).padStart(2,'0')+'m '+String(x).padStart(2,'0')+'s'}
 t();setInterval(t,1000)})();
 </script>"""
 
@@ -144,7 +188,7 @@ def emettre_billet(pid, montant, mode, ref_paiement):
 
 
 # ---------- gabarits ----------
-BASE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
+BASE = """<!doctype html><html lang="{{ lang }}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Soirée Tout en Blanc 2026</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -189,6 +233,19 @@ tr.np td{background:#fff3f1}tr.pp td{background:#f3fbf4}
 .btn.out{background:#fff;color:#1b1b1b;border:2px solid #1b1b1b}.btn.del{background:#c62828;color:#fff}
 .btn.sm{padding:9px 14px;font-size:.85rem;font-weight:600}.btn.pay{background:#1f7a3d;color:#fff}
 .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.acts form{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+/* langue + fond */
+.tools{position:fixed;top:8px;right:8px;z-index:9;display:flex;gap:2px;background:#ffffffd9;border:1px solid #d9c892;border-radius:999px;padding:3px 4px;font-size:.78rem;backdrop-filter:blur(6px)}
+.tools a{padding:4px 9px;border-radius:999px;text-decoration:none;color:#3a3a3a;font-weight:600}.tools a.on{background:#1b1b1b;color:#fff}
+body.t-blanc{background:#fff}html{background:#fbf5e3}html:has(body.t-nuit){background:#0d0d11}html:has(body.t-blanc){background:#fff}
+body.t-nuit{background:radial-gradient(circle at 50% 0,#2b2b33 0,#17171c 60%,#0d0d11 100%) fixed;color:#f1ead6}
+body.t-nuit .card,body.t-nuit tr{background:#1f1f26!important;border-color:#4a4330}
+body.t-nuit input,body.t-nuit select{background:#15151a;color:#f1ead6;border-color:#4a4330}
+body.t-nuit td,body.t-nuit th{border-color:#33303a!important;color:#f1ead6}
+body.t-nuit tr.np td{background:#2e1d1d!important}body.t-nuit tr.pp td{background:#18281d!important}
+body.t-nuit .nav .btn,body.t-nuit .filtres .btn,body.t-nuit .btn.out,body.t-nuit .btn.sm.out{background:#26262e;color:#f1ead6;border-color:#4a4330}
+body.t-nuit .filtres .btn.act{background:#e6c569;color:#1b1b1b}
+body.t-nuit .verse,body.t-nuit .script{color:#e6c569}body.t-nuit .sub a{color:#e6c569}body.t-nuit .err{color:#ff8a80}
+body.t-nuit .tools{background:#1f1f26d9;border-color:#4a4330}body.t-nuit .tools a{color:#f1ead6}body.t-nuit .tools a.on{background:#e6c569;color:#1b1b1b}
 /* boutons discrets */
 .nav{gap:8px;margin:12px 0}
 .nav .btn,.filtres .btn{box-shadow:none;padding:9px 14px;font-size:.84rem;font-weight:600;background:#fff;color:#3a3a3a;border:1px solid #d9c892}
@@ -224,12 +281,15 @@ button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-</style></head><body><div class="wrap {{ cls or '' }}">
+</style></head><body class="t-{{ theme }}"><div class="tools noprint">
+<a href="{{ url_for('set_lang', l='fr') }}" class="{{ 'on' if lang=='fr' }}">FR</a><a href="{{ url_for('set_lang', l='en') }}" class="{{ 'on' if lang=='en' }}">EN</a>
+<a href="{{ url_for('set_theme', t='next') }}" title="{{ T('Changer le fond','Change background') }}">🎨</a></div>
+<div class="wrap {{ cls or '' }}">
 {{ body|safe }}
 <script>
 document.addEventListener('submit',function(e){var f=e.target,b=f.querySelector('button:not([type=button])');
 if(!b||f.dataset.busy)return;f.dataset.busy=1;b.classList.add('load');
-var t=b.textContent.trim();b.textContent=(t.indexOf('Payé')>-1?'Validation…':t.indexOf('Entrer')>-1?'Connexion…':'Chargement…')},true);
+var t=b.textContent.trim();var en='{{ lang }}'==='en';b.textContent=(t.indexOf('Payé')>-1?(en?'Validating…':'Validation…'):t.indexOf('Entrer')>-1?(en?'Signing in…':'Connexion…'):(en?'Loading…':'Chargement…'))},true);
 window.addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
 </script>
 </div></body></html>"""
@@ -244,14 +304,14 @@ def page(body, cls=""):
 def accueil():
     erreur = ""
     if not ouvert():
-        return page("""<p class="script">Soirée de célébration</p><h1>TOUT EN BLANC</h1>
-<div class="card center"><h2>Inscriptions closes</h2>
-<p>Les inscriptions se sont terminées le 13 déc. 2026. Pour toute question : """ + NUM_PAIEMENT + """</p></div>""")
+        return page(render_template_string("""<p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p><h1>TOUT EN BLANC</h1>
+<div class="card center"><h2>{{ T('Inscriptions closes','Registration is closed') }}</h2>
+<p>{{ T('Les inscriptions se sont terminées le 13 déc. 2026. Pour toute question :','Registration ended on 13 Dec 2026. For any question:') }} {{ num }}</p></div>""", num=NUM_PAIEMENT))
     if request.method == "POST":
         nom = request.form["nom"].strip()
         tel = request.form["telephone"].strip()
         if len(nom) < 3 or len(tel) < 8:
-            erreur = "Nom et numéro de téléphone valides requis."
+            erreur = T("Nom et numéro de téléphone valides requis.", "A valid full name and phone number are required.")
         else:
             ref = "TB-" + secrets.token_hex(2).upper()
             db().execute("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
@@ -259,22 +319,22 @@ def accueil():
             db().commit()
             return redirect(url_for("demande", ref=ref))
     return page(render_template_string("""
-<p class="sub">La Jeunesse de<br><b style="font-size:1.05rem;letter-spacing:.2em">Kotto Bonamoussadi</b><br>présente · édition 2026</p>
-<p class="script">Soirée de célébration</p>
+<p class="sub">{{ T('La Jeunesse de','The Youth of') }}<br><b style="font-size:1.05rem;letter-spacing:.2em">Kotto Bonamoussadi</b><br>{{ T('présente · édition 2026','presents · 2026 edition') }}</p>
+<p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p>
 <h1>TOUT EN BLANC</h1>
-<div class="date"><span class="pill">Jeudi 24 déc. 2026</span><span class="pill">22h → l'aube</span></div>
-<p class="sub">Jeux · Loisirs · Danse · Défilés</p>
+<div class="date"><span class="pill">{{ T('Jeudi 24 déc. 2026','Thursday, Dec 24, 2026') }}</span><span class="pill">{{ T("22h → l'aube",'10 PM → dawn') }}</span></div>
+<p class="sub">{{ T('Jeux · Loisirs · Danse · Défilés','Games · Leisure · Dance · Fashion shows') }}</p>
 <div class="badge">5 000<small>F CFA</small></div>
 {{ compte|safe }}
 <div class="card">
-<b>Réserve ta place : {{ prix }} F CFA</b> <small>(jusqu'au 13 déc. à minuit)</small>
+<b>{{ T('Réserve ta place :','Book your spot:') }} {{ prix }} F CFA</b> <small>({{ T("jusqu'au 13 déc. à minuit",'until Dec 13 at midnight') }})</small>
 <form method="post">
-<label>Nom complet</label><input name="nom" required>
-<label>Téléphone (WhatsApp)</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX">
+<label>{{ T('Nom complet','Full name') }}</label><input name="nom" required>
+<label>{{ T('Téléphone (WhatsApp)','Phone (WhatsApp)') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX">
 {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
-<button>Continuer</button></form></div>
-<p class="sub">📍 À 100 m du Collège Pilote · Dress code #BLANC chic &amp; classe</p>
-<p class="verse">« L'Éternel a fait pour nous de grandes choses ; nous sommes dans la joie. » — Psaume 126:3</p>""", prix=PRIX, erreur=erreur,
+<button>{{ T('Continuer','Continue') }}</button></form></div>
+<p class="sub">{{ T('📍 À 100 m du Collège Pilote · Dress code #BLANC chic &amp; classe','📍 100 m from Collège Pilote · Dress code #WHITE chic &amp; classy') }}</p>
+<p class="verse">{{ T("« L'Éternel a fait pour nous de grandes choses ; nous sommes dans la joie. » — Psaume 126:3",'“The LORD has done great things for us; we are glad.” — Psalm 126:3') }}</p>""", prix=PRIX, erreur=erreur,
         compte=render_template_string(COMPTE, end=int(DEADLINE.timestamp() * 1000))))
 
 
@@ -284,18 +344,19 @@ def demande(ref):
     if p["statut"] == "paye":
         return redirect(url_for("billet", code=p["code"]))
     return page(render_template_string("""
-<h1>Presque fini, {{ p.nom.split()[0] }} !</h1>
+<h1>{{ T('Presque fini,','Almost done,') }} {{ p.nom.split()[0] }}{{ T(' !','!') }}</h1>
 <div class="card">
-<p>1. Envoie <b>{{ prix }} F CFA</b> en Mobile Money au <b>{{ num }}</b></p>
-<p>2. Mets cette référence en motif/message :</p>
+<p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('en Mobile Money au','by Mobile Money to') }} <b>{{ num }}</b></p>
+<p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
 <p class="big"><b id="ref">{{ p.ref }}</b></p>
-<button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='✔ Copiée'">📋 Copier la référence</button>
-<p>3. Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.</p>
-<p><i>Sans paiement confirmé, aucun billet n'est délivré.</i></p>
-<a class="btn or" href="">🔄 Actualiser</a>
-<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">📲 J'ai payé — prévenir l'organisateur</a></div>""", p=p, prix=PRIX, num=NUM_PAIEMENT,
+<button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='{{ T('✔ Copiée','✔ Copied') }}'">{{ T('📋 Copier la référence','📋 Copy the reference') }}</button>
+<p>3. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
+<p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
+<a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
+<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — prévenir l'organisateur",'📲 I have paid — notify the organizer') }}</a></div>""", p=p, prix=PRIX, num=NUM_PAIEMENT,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
-        msg=quote(f"Bonjour, j'ai payé {PRIX} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}")))
+        msg=quote(T(f"Bonjour, j'ai payé {PRIX} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}",
+                    f"Hello, I paid {PRIX} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}"))))
 
 
 @app.route("/billet/<code>")
@@ -304,8 +365,8 @@ def billet(code):
     return page(render_template_string("""
 <img src="{{ url_for('billet_png', code=p.code) }}" style="width:100%;border-radius:14px;box-shadow:0 8px 24px #b8892b44" alt="Billet">
 <div class="center noprint">
-<button class="btn wa" id="share">📲 Envoyer sur WhatsApp</button><br>
-<a class="btn or" href="{{ url_for('billet_png', code=p.code) }}?dl=1">⬇ Télécharger l'image</a>
+<button class="btn wa" id="share">{{ T('📲 Envoyer sur WhatsApp','📲 Send on WhatsApp') }}</button><br>
+<a class="btn or" href="{{ url_for('billet_png', code=p.code) }}?dl=1">{{ T("⬇ Télécharger l'image",'⬇ Download the image') }}</a>
 </div>
 <script>
 document.getElementById('share').onclick=async()=>{
