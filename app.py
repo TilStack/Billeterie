@@ -21,6 +21,11 @@ from markupsafe import Markup
 from openpyxl import Workbook
 
 PRIX = 5000
+PRIX_COMITE = 10000
+
+
+def prix_de(cat):
+    return PRIX_COMITE if cat == "Comité" else PRIX
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "blanc2026")
 TZ = ZoneInfo("Africa/Douala")
 # Fin des inscriptions : 13 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-13T23:59:59
@@ -216,6 +221,7 @@ filter:drop-shadow(0 2px 0 #fff8)}
 .pill{background:var(--noir);color:var(--or2);padding:8px 16px;border-radius:999px;font-weight:600;font-size:.85rem}
 .badge{width:96px;height:96px;border-radius:50%;margin:10px auto;background:var(--noir);color:#fff;border:4px double var(--or2);
 display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Cinzel,serif;font-weight:800;font-size:1.3rem;box-shadow:0 0 0 5px var(--or2)}
+.badge.duo{width:auto;height:auto;border-radius:18px;flex-direction:row;gap:22px;padding:10px 24px}.badge.duo span{display:flex;flex-direction:column;align-items:center}
 .badge small{font-family:Poppins;font-size:.6rem;font-weight:600;color:var(--or2)}
 .card{background:#fffdf7;border:1.5px solid var(--or2);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 8px 24px #b8892b2e}
 label{display:block;margin:12px 0 4px;font-weight:600;font-size:.85rem}
@@ -252,6 +258,7 @@ body.t-nuit tr.np td{background:#2e1d1d!important}body.t-nuit tr.pp td{backgroun
 body.t-nuit .nav .btn,body.t-nuit .filtres .btn,body.t-nuit .btn.out,body.t-nuit .btn.sm.out{background:#26262e;color:#f1ead6;border-color:#4a4330}
 body.t-nuit .filtres .btn.act{background:#e6c569;color:#1b1b1b}
 body.t-nuit .verse,body.t-nuit .script{color:#e6c569}body.t-nuit .sub a{color:#e6c569}body.t-nuit .err{color:#ff8a80}
+body.t-nuit .choix span{background:#15151a;border-color:#4a4330}body.t-nuit .choix input:checked+span{background:#2b2616;border-color:#e6c569}body.t-nuit .choix em{color:#e6c569}
 body.t-nuit .tools{background:#1f1f26d9;border-color:#4a4330}body.t-nuit .tools a{color:#f1ead6}body.t-nuit .tools a.on{background:#e6c569;color:#1b1b1b}
 /* responsive v2 */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
@@ -306,6 +313,13 @@ td:first-child{padding-bottom:0;font-size:.72rem;color:#8a7a45;font-weight:600}
 .acts form select,.acts form input{flex:1 1 40%;min-width:0;width:auto}
 .acts form .btn{flex:1 1 100%}
 }
+label.ch{display:block}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}
+.choix label{margin:0;cursor:pointer}.choix input{position:absolute;opacity:0;width:0;height:0}
+.choix span{display:block;text-align:center;padding:12px 6px;border:2px solid #eadfb8;border-radius:12px;background:#fff;line-height:1.3}
+.choix em{display:block;font-style:normal;color:#8a6414;font-weight:600}
+.choix input:checked+span{border-color:var(--or);background:#fff7dc;box-shadow:0 0 0 3px #e6c56955}
+.choix input:focus-visible+span{outline:2px solid var(--or)}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
@@ -346,8 +360,8 @@ def accueil():
             erreur = T("Nom et numéro de téléphone valides requis.", "A valid full name and phone number are required.")
         else:
             ref = "TB-" + secrets.token_hex(2).upper()
-            db().execute("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
-                         (ref, nom, tel, now()))
+            db().execute("INSERT INTO participants(ref,nom,telephone,cree_le,categorie) VALUES(?,?,?,?,?)",
+                         (ref, nom, tel, now(), categorie_form()))
             db().commit()
             return redirect(url_for("demande", ref=ref))
     return page(render_template_string("""
@@ -356,17 +370,21 @@ def accueil():
 <h1>TOUT EN BLANC</h1>
 <div class="date"><span class="pill">{{ T('Jeudi 24 déc. 2026','Thursday, Dec 24, 2026') }}</span><span class="pill">{{ T("22h → l'aube",'10 PM → dawn') }}</span></div>
 <p class="sub">{{ T('Jeux · Loisirs · Danse · Défilés','Games · Leisure · Dance · Fashion shows') }}</p>
-<div class="badge">5 000<small>F CFA</small></div>
+<div class="badge duo"><span>5 000<small>F · Standard</small></span><span>10 000<small>F · {{ T("Comité","Committee") }}</small></span></div>
 {{ compte|safe }}
 <div class="card">
-<b>{{ T('Réserve ta place :','Book your spot:') }} {{ prix }} F CFA</b> <small>({{ T("jusqu'au 13 déc. à minuit",'until Dec 13 at midnight') }})</small>
+<b>{{ T('Réserve ta place','Book your spot') }}</b> <small>({{ T("jusqu'au 13 déc. à minuit",'until Dec 13 at midnight') }})</small>
 <form method="post">
+<label>{{ T('Type de billet','Ticket type') }}</label>
+<div class="choix">
+<label><input type="radio" name="categorie" value="Standard" checked><span><b>{{ T('Billet Standard','Standard ticket') }}</b><em>{{ '{:,}'.format(prix).replace(',',' ') }} F CFA</em></span></label>
+<label><input type="radio" name="categorie" value="Comité"><span><b>{{ T('Billet Comité','Committee ticket') }}</b><em>{{ '{:,}'.format(prix_c).replace(',',' ') }} F CFA</em></span></label></div>
 <label>{{ T('Nom complet','Full name') }}</label><input name="nom" required>
 <label>{{ T('Téléphone (WhatsApp)','Phone (WhatsApp)') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX">
 {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
 <button>{{ T('Continuer','Continue') }}</button></form></div>
 <p class="sub">{{ T('📍 À 100 m du Collège Pilote · Dress code #BLANC chic &amp; classe','📍 100 m from Collège Pilote · Dress code #WHITE chic &amp; classy') }}</p>
-<p class="verse">{{ T("« L'Éternel a fait pour nous de grandes choses ; nous sommes dans la joie. » — Psaume 126:3",'“The LORD has done great things for us; we are glad.” — Psalm 126:3') }}</p>""", prix=PRIX, erreur=erreur,
+<p class="verse">{{ T("« L'Éternel a fait pour nous de grandes choses ; nous sommes dans la joie. » — Psaume 126:3",'“The LORD has done great things for us; we are glad.” — Psalm 126:3') }}</p>""", prix=PRIX, prix_c=PRIX_COMITE, erreur=erreur,
         compte=render_template_string(COMPTE, end=int(DEADLINE.timestamp() * 1000))))
 
 
@@ -375,9 +393,11 @@ def demande(ref):
     p = db().execute("SELECT * FROM participants WHERE ref=?", (ref,)).fetchone() or abort(404)
     if p["statut"] == "paye":
         return redirect(url_for("billet", code=p["code"]))
+    prix = prix_de(p["categorie"])
     return page(render_template_string("""
 <h1>{{ T('Presque fini,','Almost done,') }} {{ p.nom.split()[0] }}{{ T(' !','!') }}</h1>
 <div class="card">
+<p><span class="tag {{ 'cm' if p.categorie=='Comité' else 'att' }}">{{ T('Billet Comité','Committee ticket') if p.categorie=='Comité' else T('Billet Standard','Standard ticket') }}</span></p>
 <p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('en Mobile Money au','by Mobile Money to') }} <b>{{ num }}</b></p>
 <p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
 <p class="big"><b id="ref">{{ p.ref }}</b></p>
@@ -385,10 +405,10 @@ def demande(ref):
 <p>3. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
 <p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
-<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — prévenir l'organisateur",'📲 I have paid — notify the organizer') }}</a></div>""", p=p, prix=PRIX, num=NUM_PAIEMENT,
+<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — prévenir l'organisateur",'📲 I have paid — notify the organizer') }}</a></div>""", p=p, prix=prix, num=NUM_PAIEMENT,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
-        msg=quote(T(f"Bonjour, j'ai payé {PRIX} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}",
-                    f"Hello, I paid {PRIX} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}"))))
+        msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}",
+                    f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}"))))
 
 
 @app.route("/billet/<code>")
@@ -600,15 +620,15 @@ def admin():
 <button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
 <select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
-<select name="categorie" style="width:auto;padding:6px"><option value="Standard">Standard</option><option value="Comité">{{ T('Comité','Committee') }}</option></select>
-<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
+<select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
+<input name="montant" type="number" min="0" step="500" value="{{ prix_c if r.categorie=='Comité' else prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <input name="refp" placeholder="{{ T('ID transaction','Transaction ID') }}" style="width:120px;padding:6px">
 <button class="btn sm pay">{{ T('✔ Payé','✔ Paid') }}</button></form>{% endif %}
 {% set avert = T("— DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l'Excel", "— ALREADY PAID, the ticket will be invalidated and removed from the Excel") if r.statut=='paye' else '' %}
 <form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit='return confirm({{ (T("Supprimer","Delete") ~ " " ~ r.nom ~ " (" ~ r.ref ~ ") " ~ avert ~ " ? " ~ T("Action définitive.","This cannot be undone.")) | tojson }})'>
 <button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form></div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, f=f, prix=PRIX, wa=wa_link, op=session.get("op", "")), "wide")
+        rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", "")), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
