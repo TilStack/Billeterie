@@ -26,7 +26,7 @@ Chaque personne a **son propre nom d'utilisateur et son mot de passe** (remis in
 
 **Deux profils :**
 - **Opérateur** (validation des paiements) : voir la liste, ajouter, valider un paiement, **annuler une validation**, modifier montant/catégorie, supprimer un participant non payé, scanner, télécharger l'Excel.
-- **Administrateur** : tout ce que fait l'opérateur, plus **🧹 Vider la liste** (ce bouton n'existe pas pour les opérateurs).
+- **Administrateur** (l'admin, Julie et President) : tout ce que fait l'opérateur, plus **🧹 Vider la liste** (ce bouton n'existe pas pour les opérateurs).
 
 ### Confirmer un paiement
 1. Rechercher le code **TB-XXXX** ou le nom/téléphone.

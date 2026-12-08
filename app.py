@@ -30,6 +30,7 @@ def prix_de(cat):
     return PRIX_COMITE if cat == "Comité" else PRIX
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "blanc2026")
 ADMIN_USER = os.environ.get("ADMIN_USER", "Admin")
+# ADMINS="Julie,President" : comptes de COMPTES ayant les droits de l'administrateur.
 # Opérateurs (validation des paiements) : COMPTES="Marie=<hash>;Paul=<hash>" (hash werkzeug, jamais le mot de passe en clair)
 TZ = ZoneInfo("Africa/Douala")
 # Fin des inscriptions : dimanche 20 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-20T23:59:59
@@ -202,7 +203,8 @@ def authentifier(user, pw):
         return (ADMIN_USER, "admin") if hmac.compare_digest(pw.encode(), ADMIN_PASSWORD.encode()) else None
     c = comptes().get(u)
     if c and check_password_hash(c[1], pw):
-        return (c[0], "operateur")
+        admins = {x.strip().lower() for x in os.environ.get("ADMINS", "").split(",") if x.strip()}
+        return (c[0], "admin" if u in admins else "operateur")
     return None
 
 
