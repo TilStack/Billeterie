@@ -241,7 +241,7 @@ tr.np td{background:#fff3f1}tr.pp td{background:#f3fbf4}
 .btn.sm{padding:9px 14px;font-size:.85rem;font-weight:600}.btn.pay{background:#1f7a3d;color:#fff}
 .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.acts form{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 /* langue + fond */
-.tools{position:fixed;top:8px;right:8px;z-index:9;display:flex;gap:2px;background:#ffffffd9;border:1px solid #d9c892;border-radius:999px;padding:3px 4px;font-size:.78rem;backdrop-filter:blur(6px)}
+.tools{position:relative;z-index:9;display:flex;width:max-content;margin:8px 10px 0 auto;gap:2px;background:#ffffffd9;border:1px solid #d9c892;border-radius:999px;padding:3px 4px;font-size:.78rem;backdrop-filter:blur(6px)}
 .tools a{padding:4px 9px;border-radius:999px;text-decoration:none;color:#3a3a3a;font-weight:600}.tools a.on{background:#1b1b1b;color:#fff}
 body.t-blanc{background:#fff}html{background:#fbf5e3}html:has(body.t-nuit){background:#0d0d11}html:has(body.t-blanc){background:#fff}
 body.t-nuit{background:radial-gradient(circle at 50% 0,#2b2b33 0,#17171c 60%,#0d0d11 100%) fixed;color:#f1ead6}
@@ -253,6 +253,28 @@ body.t-nuit .nav .btn,body.t-nuit .filtres .btn,body.t-nuit .btn.out,body.t-nuit
 body.t-nuit .filtres .btn.act{background:#e6c569;color:#1b1b1b}
 body.t-nuit .verse,body.t-nuit .script{color:#e6c569}body.t-nuit .sub a{color:#e6c569}body.t-nuit .err{color:#ff8a80}
 body.t-nuit .tools{background:#1f1f26d9;border-color:#4a4330}body.t-nuit .tools a{color:#f1ead6}body.t-nuit .tools a.on{background:#e6c569;color:#1b1b1b}
+/* responsive v2 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.stats div{background:#fffdf7;border:1px solid #eadfb8;border-radius:12px;padding:10px 6px;text-align:center}
+.stats b{display:block;font-size:1.25rem;font-family:Cinzel,serif}.stats span{font-size:.72rem;color:#6b5a2a;letter-spacing:.04em}
+.addf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 10px;align-items:end;margin-top:6px}
+.addf label{margin:6px 0 4px}
+input[type=file]{padding:8px;font-size:.9rem}
+input[type=file]::file-selector-button{border:0;background:#1b1b1b;color:#e6c569;border-radius:999px;padding:8px 14px;margin-right:10px;font-family:inherit;font-weight:600;cursor:pointer}
+img,video,canvas{max-width:100%}
+td:first-child{white-space:nowrap}
+body.t-nuit .stats div{background:#1f1f26;border-color:#4a4330}body.t-nuit .stats span{color:#cdbf8f}
+@media(max-width:640px){
+.stats{grid-template-columns:repeat(2,1fr)}
+.nav .btn.out{grid-column:1/-1}
+.btn,button,select,input{min-height:44px}
+.btn.sm{min-height:40px}
+.addf{grid-template-columns:1fr 1fr}.addf>button{grid-column:1/-1}
+h1{overflow-wrap:anywhere}
+.date{flex-wrap:wrap}
+.tools{margin:6px 8px 0 auto}
+}
+@media(min-width:900px){.wrap.wide{padding-top:30px}}
 /* boutons discrets */
 .nav{gap:8px;margin:12px 0}
 .nav .btn,.filtres .btn{box-shadow:none;padding:9px 14px;font-size:.84rem;font-weight:600;background:#fff;color:#3a3a3a;border:1px solid #d9c892}
@@ -536,23 +558,26 @@ def admin():
 <h1>{{ T('Tableau de bord','Dashboard') }}</h1>
 <div class="nav noprint">
 <a class="btn scan" href="{{ url_for('scan') }}">{{ T("📷 Scanner à l'entrée",'📷 Entrance scanner') }}</a>
-<a class="btn xl" href="{{ url_for('export') }}">{{ T('📊 Fichier Excel (à jour)','📊 Excel file (up to date)') }}</a>
+<a class="btn xl" href="{{ url_for('export') }}">{{ T('📊 Fichier Excel','📊 Excel file') }}</a>
 <a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 <a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>
 <a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }} ({{ op }})</a></div>
-<div class="card">{{ T('Inscrits','Registered') }} : <b>{{ st.total }}</b> · {{ T('Payés','Paid') }} : <b>{{ st.payes or 0 }}</b> ·
-{{ T('Caisse','Cash collected') }} : <b>{{ st.caisse }} F</b> · {{ T('Entrés','Entered') }} : <b>{{ st.entres or 0 }}</b><br>
-<small>{{ T('Comité','Committee') }} : <b>{{ st.comite or 0 }}</b> · Standard : <b>{{ (st.payes or 0) - (st.comite or 0) }}</b> {{ T('(payés)','(paid)') }}</small></div>
+<div class="stats">
+<div><b>{{ st.total }}</b><span>{{ T('Inscrits','Registered') }}</span></div>
+<div><b>{{ st.payes or 0 }}</b><span>{{ T('Payés','Paid') }}</span></div>
+<div><b>{{ st.caisse }} F</b><span>{{ T('Caisse','Cash collected') }}</span></div>
+<div><b>{{ st.entres or 0 }}</b><span>{{ T('Entrés','Entered') }}</span></div></div>
+<p class="center" style="margin:0 0 12px"><small>{{ T('Comité','Committee') }} : <b>{{ st.comite or 0 }}</b> · Standard : <b>{{ (st.payes or 0) - (st.comite or 0) }}</b> {{ T('(payés)','(paid)') }}</small></p>
 <div class="card"><b>{{ T('Ajouter un participant déjà payé (espèces)','Add an already-paid participant (cash)') }}</b>
-<form method="post" action="{{ url_for('ajout') }}">
-<input name="nom" placeholder="{{ T('Nom','Name') }}" required style="margin-top:8px">
-<input name="telephone" placeholder="{{ T('Téléphone','Phone') }}" required style="margin-top:8px">
-<label style="margin-top:8px">{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}</label>
-<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" required>
+<form method="post" action="{{ url_for('ajout') }}" class="addf">
+<div><label>{{ T('Nom','Name') }}</label><input name="nom" required></div>
+<div><label>{{ T('Téléphone','Phone') }}</label><input name="telephone" type="tel" required></div>
+<div><label>{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}</label>
+<input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" required></div>
 <datalist id="montants"><option value="5000"><option value="10000"></datalist>
-<label style="margin-top:8px">{{ T('Catégorie','Category') }}</label>
-<select name="categorie"><option value="Standard">Standard</option><option value="Comité">{{ T('Comité','Committee') }}</option></select>
-<button class="btn sm" style="margin-top:8px">{{ T('Créer + billet','Create + ticket') }}</button></form></div>
+<div><label>{{ T('Catégorie','Category') }}</label>
+<select name="categorie"><option value="Standard">Standard</option><option value="Comité">{{ T('Comité','Committee') }}</option></select></div>
+<button class="btn sm pay" style="margin:0">{{ T('Créer + billet','Create + ticket') }}</button></form></div>
 <div class="filtres noprint">
 <a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">{{ T('Tous','All') }} ({{ st.total }})</a>
 <a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">{{ T('✔ Payés','✔ Paid') }} ({{ st.payes or 0 }})</a>
