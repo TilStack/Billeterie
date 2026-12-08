@@ -95,6 +95,12 @@ def db():
         g.db = Conn()
         if not _schema_ok:
             g.db.execute(SCHEMA.format(pk="SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"))
+            try:  # colonne ajoutée après coup (bases déjà existantes)
+                g.db.execute("ALTER TABLE participants ADD COLUMN " +
+                             ("IF NOT EXISTS " if PG else "") + "categorie TEXT NOT NULL DEFAULT 'Standard'")
+            except Exception:
+                if PG:
+                    g.db.con.rollback()
             g.db.commit()
             _schema_ok = True
     return g.db
@@ -178,11 +184,11 @@ def admin_required(f):
     return w
 
 
-def emettre_billet(pid, montant, mode, ref_paiement):
+def emettre_billet(pid, montant, mode, ref_paiement, categorie="Standard"):
     code = secrets.token_hex(5).upper()  # 10 caractères, impossible à deviner
     db().execute("""UPDATE participants SET statut='paye', montant=?, mode_paiement=?,
-                    ref_paiement=?, valide_le=?, code=? WHERE id=?""",
-                 (montant, mode, ref_paiement, now(), code, pid))
+                    ref_paiement=?, valide_le=?, code=?, categorie=? WHERE id=?""",
+                 (montant, mode, ref_paiement, now(), code, categorie, pid))
     db().commit()
     return code
 
@@ -219,7 +225,7 @@ cursor:pointer;text-decoration:none;margin-top:14px;font-family:inherit;font-wei
 .btn.wa{background:#25d366;color:#fff}
 table{width:100%;border-collapse:collapse;font-size:.82rem}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
 .tag{display:inline-block;padding:4px 10px;border-radius:99px;font-size:.78rem;font-weight:600;margin:1px 0;white-space:nowrap}
-.att{background:#ffd9d6;color:#9b1c14}.ok{background:#c9f0d2;color:#0b5a22}.in{background:#cfe3ff;color:#144a99}
+.cm{background:#efe3ff;color:#4a2a8a}.att{background:#ffd9d6;color:#9b1c14}.ok{background:#c9f0d2;color:#0b5a22}.in{background:#cfe3ff;color:#144a99}
 tr.np td{background:#fff3f1}tr.pp td{background:#f3fbf4}
 .filtres{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.filtres .btn{margin:0;padding:8px 16px;font-size:.85rem}
 .btn.act{background:#1b1b1b;color:#fff}
@@ -290,6 +296,9 @@ border:2px solid currentColor;border-right-color:transparent;border-radius:50%;a
 document.addEventListener('submit',function(e){var f=e.target,b=f.querySelector('button:not([type=button])');
 if(!b||f.dataset.busy)return;f.dataset.busy=1;b.classList.add('load');
 var t=b.textContent.trim();var en='{{ lang }}'==='en';b.textContent=(t.indexOf('Payé')>-1?(en?'Validating…':'Validation…'):t.indexOf('Entrer')>-1?(en?'Signing in…':'Connexion…'):(en?'Loading…':'Chargement…'))},true);
+document.addEventListener('change',function(e){if(e.target.name!=='categorie')return;
+var m=e.target.form&&e.target.form.querySelector('[name=montant]');
+if(m&&['','5000','10000'].indexOf(m.value)>-1)m.value=e.target.value==='Comité'?10000:5000});
 window.addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
 </script>
 </div></body></html>"""
@@ -486,6 +495,10 @@ def montant_form():
     return m if 0 <= m <= 1_000_000 else PRIX
 
 
+def categorie_form():
+    return "Comité" if request.form.get("categorie") == "Comité" else "Standard"
+
+
 def wa_link(r):
     tel = "".join(c for c in r["telephone"] if c.isdigit())
     if not tel.startswith("237"):
@@ -504,11 +517,14 @@ def admin():
                            """, (f"%{q}%",) * 3).fetchall()
     if f == "payes":
         rows = [r for r in rows if r["statut"] == "paye"]
+    elif f == "comite":
+        rows = [r for r in rows if r["categorie"] == "Comité"]
     elif f == "np":
         rows = [r for r in rows if r["statut"] != "paye"]
     rows.sort(key=cle_alpha)
     st = db().execute("""SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN statut='paye' THEN 1 ELSE 0 END),0) payes, COALESCE(SUM(montant),0) caisse,
-                         COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres FROM participants""").fetchone()
+                         COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres,
+                         COALESCE(SUM(CASE WHEN statut='paye' AND categorie='Comité' THEN 1 ELSE 0 END),0) comite FROM participants""").fetchone()
     return page(render_template_string("""
 <h1>Tableau de bord</h1>
 <div class="nav noprint">
@@ -518,7 +534,8 @@ def admin():
 <a class="btn del" href="{{ url_for('vider') }}">🧹 Vider la liste</a>
 <a class="btn out" href="{{ url_for('logout') }}">Déconnexion</a></div>
 <div class="card">Inscrits : <b>{{ st.total }}</b> · Payés : <b>{{ st.payes or 0 }}</b> ·
-Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
+Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b><br>
+<small>Comité : <b>{{ st.comite or 0 }}</b> · Standard : <b>{{ (st.payes or 0) - (st.comite or 0) }}</b> (payés)</small></div>
 <div class="card"><b>Ajouter un participant déjà payé (espèces)</b>
 <form method="post" action="{{ url_for('ajout') }}">
 <input name="nom" placeholder="Nom" required style="margin-top:8px">
@@ -526,25 +543,31 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <label style="margin-top:8px">Montant payé (F CFA)</label>
 <input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" required>
 <datalist id="montants"><option value="5000"><option value="10000"></datalist>
+<label style="margin-top:8px">Catégorie</label>
+<select name="categorie"><option>Standard</option><option>Comité</option></select>
 <button class="btn sm" style="margin-top:8px">Créer + billet</button></form></div>
 <div class="filtres noprint">
 <a class="btn out {{ 'act' if not f }}" href="{{ url_for('admin', q=q) }}">Tous ({{ st.total }})</a>
 <a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">✔ Payés ({{ st.payes or 0 }})</a>
-<a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">✖ Non payés ({{ st.total - (st.payes or 0) }})</a></div>
+<a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">✖ Non payés ({{ st.total - (st.payes or 0) }})</a>
+<a class="btn out {{ 'act' if f=='comite' }}" href="{{ url_for('admin', q=q, f='comite') }}">★ Comité ({{ st.comite or 0 }})</a></div>
 <form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="Rechercher nom / tél / réf"></form>
 <table><tr><th>Réf</th><th>Nom</th><th>Statut</th><th></th></tr>
 {% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
 <td>{% if r.statut=='paye' %}<span class="tag ok">✔ PAYÉ</span><br><small>{{ r.montant }} F · {{ r.mode_paiement or '' }}</small>
 {% else %}<span class="tag att">✖ NON PAYÉ</span>{% endif %}
+{% if r.categorie=='Comité' %}<br><span class="tag cm">★ Comité</span>{% endif %}
 {% if r.entre_le %}<br><span class="tag in">🚪 Entré {{ r.entre_le[11:16] }}</span>{% endif %}</td>
 <td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">🎫 Billet</a>
 <a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">⬇ Image</a>
 <a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
 <form method="post" action="{{ url_for('modifier_montant', pid=r.id) }}">
+<select name="categorie" style="width:auto;padding:6px"><option {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option {{ 'selected' if r.categorie=='Comité' }}>Comité</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
-<button class="btn sm out">✎ Modifier le montant</button></form>
+<button class="btn sm out">✎ Modifier</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
 <select name="mode" style="width:auto;padding:6px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
+<select name="categorie" style="width:auto;padding:6px"><option>Standard</option><option>Comité</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
 <input name="refp" placeholder="ID transaction" style="width:120px;padding:6px">
 <button class="btn sm pay">✔ Payé</button></form>{% endif %}
@@ -560,7 +583,7 @@ def ajout():
     ref = "TB-" + secrets.token_hex(2).upper()
     pid = db().insert("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
                       (ref, request.form["nom"].strip(), request.form["telephone"].strip(), now()))
-    emettre_billet(pid, montant_form(), "Espèces", "")
+    emettre_billet(pid, montant_form(), "Espèces", "", categorie_form())
     return redirect(url_for("admin"))
 
 
@@ -569,14 +592,15 @@ def ajout():
 def valider(pid):
     p = db().execute("SELECT statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
     if p["statut"] != "paye":
-        emettre_billet(pid, montant_form(), request.form.get("mode", ""), request.form.get("refp", "").strip())
+        emettre_billet(pid, montant_form(), request.form.get("mode", ""), request.form.get("refp", "").strip(), categorie_form())
     return redirect(url_for("admin"))
 
 
 @app.route("/admin/montant/<int:pid>", methods=["POST"])
 @admin_required
 def modifier_montant(pid):
-    db().execute("UPDATE participants SET montant=? WHERE id=? AND statut='paye'", (montant_form(), pid))
+    db().execute("UPDATE participants SET montant=?, categorie=? WHERE id=? AND statut='paye'",
+                 (montant_form(), categorie_form(), pid))
     db().commit()
     return redirect(url_for("admin"))
 
@@ -697,10 +721,10 @@ def verifier():
 @admin_required
 def export():
     wb = Workbook(); ws = wb.active; ws.title = "Participants"
-    ws.append(["Réf", "Nom", "Téléphone", "Inscrit le", "Statut", "Montant (F CFA)", "Mode", "ID transaction",
+    ws.append(["Réf", "Nom", "Téléphone", "Inscrit le", "Statut", "Catégorie", "Montant (F CFA)", "Mode", "ID transaction",
                "Validé le", "Code billet", "Entré le"])
     for r in sorted(db().execute("SELECT * FROM participants").fetchall(), key=cle_alpha):
-        ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"], r["statut"], r["montant"],
+        ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"], r["statut"], r["categorie"], r["montant"],
                    r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
     buf = io.BytesIO(); wb.save(buf)
     return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
