@@ -178,6 +178,12 @@ table{width:100%;border-collapse:collapse;font-size:.82rem}td,th{padding:6px;bor
 .wide{max-width:980px}.center{text-align:center}
 .verse{font-family:'Great Vibes',cursive;font-size:1.25rem;text-align:center;color:#6b5314;margin-top:22px}
 @media print{.noprint{display:none}}
+.nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:14px 0}
+.nav .btn{margin:0;padding:12px 18px;font-size:.95rem;box-shadow:0 3px 0 #0003}
+.btn.scan{background:#1b1b1b;color:#fff}.btn.xl{background:#1f7a3d;color:#fff}.btn.rf{background:#1d5fbf;color:#fff}
+.btn.out{background:#fff;color:#1b1b1b;border:2px solid #1b1b1b}.btn.del{background:#c62828;color:#fff}
+.btn.sm{padding:9px 14px;font-size:.85rem;font-weight:600}.btn.pay{background:#1f7a3d;color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.acts form{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
@@ -246,10 +252,14 @@ def demande(ref):
 <div class="card">
 <p>1. Envoie <b>{{ prix }} F CFA</b> en Mobile Money au <b>{{ num }}</b></p>
 <p>2. Mets cette référence en motif/message :</p>
-<p class="big"><b>{{ p.ref }}</b></p>
+<p class="big"><b id="ref">{{ p.ref }}</b></p>
+<button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='✔ Copiée'">📋 Copier la référence</button>
 <p>3. Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.</p>
 <p><i>Sans paiement confirmé, aucun billet n'est délivré.</i></p>
-<a class="btn or" href="">Actualiser</a></div>""", p=p, prix=PRIX, num=NUM_PAIEMENT))
+<a class="btn or" href="">🔄 Actualiser</a>
+<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">📲 J'ai payé — prévenir l'organisateur</a></div>""", p=p, prix=PRIX, num=NUM_PAIEMENT,
+        numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
+        msg=quote(f"Bonjour, j'ai payé {PRIX} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}")))
 
 
 @app.route("/billet/<code>")
@@ -378,8 +388,11 @@ def admin():
                          COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres FROM participants""").fetchone()
     return page(render_template_string("""
 <h1>Tableau de bord</h1>
-<p class="sub noprint"><a href="{{ url_for('scan') }}">📷 Scanner à l'entrée</a> ·
-<a href="{{ url_for('export') }}">⬇ Export Excel</a> · <a href="{{ url_for('logout') }}">Déconnexion</a></p>
+<div class="nav noprint">
+<a class="btn scan" href="{{ url_for('scan') }}">📷 Scanner à l'entrée</a>
+<a class="btn xl" href="{{ url_for('export') }}">📊 Fichier Excel (à jour)</a>
+<a class="btn rf" href="{{ url_for('admin', q=q) }}">🔄 Actualiser</a>
+<a class="btn out" href="{{ url_for('logout') }}">Déconnexion</a></div>
 <div class="card">Inscrits : <b>{{ st.total }}</b> · Payés : <b>{{ st.payes or 0 }}</b> ·
 Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <div class="card"><b>Ajouter un participant déjà payé (espèces)</b>
@@ -392,12 +405,16 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 {% for r in rows %}<tr><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
 <td>{% if r.entre_le %}<span class="tag in">entré</span>{% elif r.statut=='paye' %}<span class="tag ok">payé</span>
 {% else %}<span class="tag att">attente</span>{% endif %}</td>
-<td>{% if r.statut=='paye' %}<a href="{{ url_for('billet', code=r.code) }}">billet</a> · <a href="{{ url_for('billet_png', code=r.code) }}?dl=1">image</a><br>
-<a href="{{ wa(r) }}">WhatsApp</a>
+<td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">🎫 Billet</a>
+<a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">⬇ Image</a>
+<a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
-<select name="mode" style="width:auto;padding:4px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
-<input name="refp" placeholder="ID transaction" style="width:110px;padding:4px">
-<button class="btn sm">✔ Payé</button></form>{% endif %}</td></tr>{% endfor %}</table>""",
+<select name="mode" style="width:auto;padding:6px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
+<input name="refp" placeholder="ID transaction" style="width:120px;padding:6px">
+<button class="btn sm pay">✔ Payé</button></form>{% endif %}
+<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
+ onsubmit="return confirm('Supprimer {{ r.nom|e }} ({{ r.ref }}){% if r.statut=='paye' %} — DÉJÀ PAYÉ, son billet sera invalidé et il disparaîtra de l\'Excel{% endif %} ? Action définitive.')">
+<button class="btn sm del">🗑 Supprimer</button></form></div></td></tr>{% endfor %}</table>""",
         rows=rows, st=st, q=q, wa=wa_link), "wide")
 
 
@@ -417,6 +434,14 @@ def valider(pid):
     p = db().execute("SELECT statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
     if p["statut"] != "paye":
         emettre_billet(pid, PRIX, request.form.get("mode", ""), request.form.get("refp", "").strip())
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/supprimer/<int:pid>", methods=["POST"])
+@admin_required
+def supprimer(pid):
+    db().execute("DELETE FROM participants WHERE id=?", (pid,))
+    db().commit()
     return redirect(url_for("admin"))
 
 
@@ -465,7 +490,8 @@ def export():
                    r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
     buf = io.BytesIO(); wb.save(buf)
     return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": "attachment; filename=participants.xlsx"})
+                    headers={"Content-Disposition": f"attachment; filename=participants-{datetime.now(TZ).strftime('%d%m-%H%M')}.xlsx",
+                             "Cache-Control": "no-store, max-age=0"})
 
 
 @app.route("/admin/logout")
