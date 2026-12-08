@@ -10,7 +10,7 @@ import hmac, io, os, secrets, sqlite3
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from functools import wraps
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import qrcode
 import unicodedata
@@ -22,6 +22,7 @@ from werkzeug.security import check_password_hash
 import time
 from openpyxl import Workbook
 
+PAR_PAGE = 15  # participants affichés par page dans l'espace admin
 PRIX = 5000
 PRIX_COMITE = 10000
 
@@ -370,6 +371,8 @@ label.ch{display:block}
 .pay .num{font-size:1.25rem;font-weight:600;letter-spacing:.04em}.pay .fees{color:#a0371b;font-weight:600}.pay .btn{justify-self:start;margin-top:6px}
 body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay .fees{color:#ff9a7a}
 .hint{display:block;margin:-4px 0 10px;color:#6b5a24}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:16px 0;text-align:center}.pager .btn{margin:0}
+body.t-nuit .pager{color:#f1ead6}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
@@ -418,7 +421,7 @@ def accueil():
             erreur = T("Ce nom est déjà enregistré. Si c'est bien toi, contacte l'organisateur au " + NUM_PAIEMENT + ".",
                        "This name is already registered. If it is you, please contact the organizer at " + NUM_PAIEMENT + ".")
         else:
-            ref = "TB-" + secrets.token_hex(2).upper()
+            ref = ref_unique()
             db().execute("INSERT INTO participants(ref,nom,telephone,cree_le,categorie) VALUES(?,?,?,?,?)",
                          (ref, nom, tel, now(), categorie_form()))
             db().commit()
@@ -610,6 +613,14 @@ def cle_nom(nom):
     return " ".join(n.casefold().split())
 
 
+def ref_unique():
+    """Référence TB-XXXX qui n'existe pas encore (évite les collisions au hasard)."""
+    while True:
+        ref = "TB-" + secrets.token_hex(2).upper()
+        if not db().execute("SELECT 1 FROM participants WHERE ref=?", (ref,)).fetchone():
+            return ref
+
+
 def tel_norm(tel):
     """Numéro camerounais mobile : 9 chiffres commençant par 6 (indicatif 237 / +237 / 00237 accepté). None si invalide."""
     d = "".join(c for c in tel if c.isdigit())
@@ -663,6 +674,15 @@ def wa_link(r):
     return f"https://wa.me/{tel}?text={quote(msg)}"
 
 
+def retour_admin():
+    """Revient sur la liste telle qu'elle était (page, filtre, recherche) après une action."""
+    ref = request.referrer or ""
+    u = urlparse(ref)
+    if u.netloc == request.host and u.path == "/admin":
+        return redirect(ref)
+    return redirect(url_for("admin"))
+
+
 @app.route("/admin")
 @admin_required
 def admin():
@@ -672,6 +692,13 @@ def admin():
                            """, (f"%{q}%",) * 3).fetchall()
     rows = filtrer(rows, f)
     rows.sort(key=cle_alpha)
+    total_liste = len(rows)
+    pages = max(1, -(-total_liste // PAR_PAGE))
+    try:
+        pg = min(max(int(request.args.get("p", 1)), 1), pages)
+    except ValueError:
+        pg = 1
+    rows = rows[(pg - 1) * PAR_PAGE: pg * PAR_PAGE]
     st = db().execute("""SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN statut='paye' THEN 1 ELSE 0 END),0) payes, COALESCE(SUM(montant),0) caisse,
                          COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres,
                          COALESCE(SUM(CASE WHEN statut='paye' AND categorie='Comité' THEN 1 ELSE 0 END),0) comite FROM participants""").fetchone()
@@ -705,7 +732,7 @@ def admin():
 <a class="btn out {{ 'act' if f=='payes' }}" href="{{ url_for('admin', q=q, f='payes') }}">{{ T('✔ Payés','✔ Paid') }} ({{ st.payes or 0 }})</a>
 <a class="btn out {{ 'act' if f=='np' }}" href="{{ url_for('admin', q=q, f='np') }}">{{ T('✖ Non payés','✖ Unpaid') }} ({{ st.total - (st.payes or 0) }})</a>
 <a class="btn out {{ 'act' if f=='cp' }}" href="{{ url_for('admin', q=q, f='cp') }}">{{ T('★ Comité payés','★ Paid committee') }} ({{ st.comite or 0 }})</a></div>
-<p class="center noprint" style="margin:6px 0"><small>{{ rows|length }} {{ T('personne(s) dans cette liste · le fichier Excel suit la liste choisie','person(s) in this list · the Excel file follows the chosen list') }}</small></p>
+<p class="center noprint" style="margin:6px 0"><small>{{ total_liste }} {{ T('personne(s) dans cette liste · le fichier Excel suit la liste choisie','person(s) in this list · the Excel file follows the chosen list') }}</small></p>
 <form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="{{ T('Rechercher nom / tél / réf','Search name / phone / ref') }}"></form>
 <table><tr><th>{{ T('Réf','Ref') }}</th><th>{{ T('Nom','Name') }}</th><th>{{ T('Statut','Status') }}</th><th></th></tr>
 {% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
@@ -732,8 +759,12 @@ def admin():
 <button class="btn sm pay">{{ T('✔ Payé','✔ Paid') }}</button></form>{% endif %}
 {% if r.statut!='paye' %}<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit='return confirm({{ T("Supprimer","Delete")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ? " + {{ T("Action définitive.","This cannot be undone.")|tojson }})'>
-<button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form>{% endif %}</div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, f=f, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", ""), msg=session.pop("msg", ""), role=session.get("role")), "wide")
+<button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form>{% endif %}</div></td></tr>{% endfor %}</table>
+{% if pages > 1 %}<div class="pager noprint">
+{% if pg > 1 %}<a class="btn out" href="{{ url_for('admin', q=q, f=f, p=pg-1) }}">← {{ T('Précédents','Previous') }}</a>{% else %}<span></span>{% endif %}
+<span>{{ T('Page','Page') }} <b>{{ pg }}</b> / {{ pages }}<br><small>{{ (pg-1)*per+1 }}–{{ [pg*per, total_liste]|min }} {{ T('sur','of') }} {{ total_liste }}</small></span>
+{% if pg < pages %}<a class="btn out" href="{{ url_for('admin', q=q, f=f, p=pg+1) }}">{{ T('Suivants','Next') }} {{ per }} →</a>{% else %}<span></span>{% endif %}</div>{% endif %}""",
+        rows=rows, st=st, q=q, f=f, pg=pg, pages=pages, per=PAR_PAGE, total_liste=total_liste, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", ""), msg=session.pop("msg", ""), role=session.get("role")), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
@@ -742,19 +773,19 @@ def ajout():
     nom = request.form["nom"].strip()
     if nom_existe(nom):
         session["msg"] = str(T(f"« {nom} » est déjà enregistré : aucun doublon créé.", f"“{nom}” is already registered: no duplicate created."))
-        return redirect(url_for("admin"))
+        return retour_admin()
     tel = tel_norm(request.form["telephone"])
     if not tel:
         session["msg"] = str(T("Numéro invalide : 9 chiffres commençant par 6.", "Invalid number: 9 digits starting with 6."))
-        return redirect(url_for("admin"))
+        return retour_admin()
     if tel_existe(tel):
         session["msg"] = str(T(f"Le numéro {tel} est déjà enregistré : aucun doublon créé.", f"Number {tel} is already registered: no duplicate created."))
-        return redirect(url_for("admin"))
-    ref = "TB-" + secrets.token_hex(2).upper()
+        return retour_admin()
+    ref = ref_unique()
     pid = db().insert("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
                       (ref, nom, tel, now()))
     emettre_billet(pid, montant_form(), "Espèces", "", categorie_form())
-    return redirect(url_for("admin"))
+    return retour_admin()
 
 
 @app.route("/admin/valider/<int:pid>", methods=["POST"])
@@ -763,7 +794,7 @@ def valider(pid):
     p = db().execute("SELECT statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
     if p["statut"] != "paye":
         emettre_billet(pid, montant_form(), request.form.get("mode", ""), request.form.get("refp", "").strip(), categorie_form())
-    return redirect(url_for("admin"))
+    return retour_admin()
 
 
 @app.route("/admin/montant/<int:pid>", methods=["POST"])
@@ -772,7 +803,7 @@ def modifier_montant(pid):
     db().execute("UPDATE participants SET montant=?, categorie=? WHERE id=? AND statut='paye'",
                  (montant_form(), categorie_form(), pid))
     db().commit()
-    return redirect(url_for("admin"))
+    return retour_admin()
 
 
 @app.route("/admin/annuler/<int:pid>", methods=["POST"])
@@ -785,7 +816,7 @@ def annuler(pid):
                         valide_le=NULL, code=NULL, valide_par=NULL, entre_le=NULL WHERE id=?""", (pid,))
         db().commit()
         session["msg"] = str(T(f"Validation annulée pour {p['nom']} : le billet est invalide.", f"Validation cancelled for {p['nom']}: the ticket is void."))
-    return redirect(url_for("admin"))
+    return retour_admin()
 
 
 @app.route("/admin/supprimer/<int:pid>", methods=["POST"])
@@ -794,7 +825,7 @@ def supprimer(pid):
     # Un paiement validé ne se supprime plus (évite les erreurs) ; "Vider la liste" reste possible.
     db().execute("DELETE FROM participants WHERE id=? AND statut<>'paye'", (pid,))
     db().commit()
-    return redirect(url_for("admin"))
+    return retour_admin()
 
 
 @app.route("/admin/vider", methods=["GET", "POST"])
