@@ -455,13 +455,14 @@ def demande(ref):
 <p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
 <p class="big"><b id="ref">{{ p.ref }}</b></p>
 <button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='{{ T('✔ Copiée','✔ Copied') }}'">{{ T('📋 Copier la référence','📋 Copy the reference') }}</button>
-<p>3. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
+<p>3. {{ T("Après ton dépôt, fais une <b>capture d'écran</b> de la confirmation (SMS ou écran de l'application) et <b>envoie-la à l'organisateur sur WhatsApp</b> avec le bouton ci-dessous.",'After your payment, take a <b>screenshot</b> of the confirmation (SMS or app screen) and <b>send it to the organizer on WhatsApp</b> using the button below.') }}</p>
+<p>4. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
 <p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
-<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — prévenir l'organisateur",'📲 I have paid — notify the organizer') }}</a></div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT,
+<a class="btn wa" href="https://wa.me/{{ numwa }}?text={{ msg }}">{{ T("📲 J'ai payé — envoyer la capture à l'organisateur",'📲 I have paid — send the screenshot to the organizer') }}</a></div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
-        msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}",
-                    f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}"))))
+        msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}. (Capture d'écran du paiement jointe)",
+                    f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}. (Screenshot of the payment attached)"))))
 
 
 @app.route("/billet/<code>")
