@@ -95,12 +95,13 @@ def db():
         g.db = Conn()
         if not _schema_ok:
             g.db.execute(SCHEMA.format(pk="SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"))
-            try:  # colonne ajoutée après coup (bases déjà existantes)
-                g.db.execute("ALTER TABLE participants ADD COLUMN " +
-                             ("IF NOT EXISTS " if PG else "") + "categorie TEXT NOT NULL DEFAULT 'Standard'")
-            except Exception:
-                if PG:
-                    g.db.con.rollback()
+            for col in ("categorie TEXT NOT NULL DEFAULT 'Standard'", "valide_par TEXT"):
+                try:  # colonnes ajoutées après coup (bases déjà existantes)
+                    g.db.execute("ALTER TABLE participants ADD COLUMN " + ("IF NOT EXISTS " if PG else "") + col)
+                    g.db.commit()
+                except Exception:
+                    if PG:
+                        g.db.con.rollback()
             g.db.commit()
             _schema_ok = True
     return g.db
@@ -178,7 +179,7 @@ def now():
 def admin_required(f):
     @wraps(f)
     def w(*a, **k):
-        if not session.get("admin"):
+        if not (session.get("admin") and session.get("op")):
             return redirect(url_for("login"))
         return f(*a, **k)
     return w
@@ -187,8 +188,8 @@ def admin_required(f):
 def emettre_billet(pid, montant, mode, ref_paiement, categorie="Standard"):
     code = secrets.token_hex(5).upper()  # 10 caractères, impossible à deviner
     db().execute("""UPDATE participants SET statut='paye', montant=?, mode_paiement=?,
-                    ref_paiement=?, valide_le=?, code=?, categorie=? WHERE id=?""",
-                 (montant, mode, ref_paiement, now(), code, categorie, pid))
+                    ref_paiement=?, valide_le=?, code=?, categorie=?, valide_par=? WHERE id=?""",
+                 (montant, mode, ref_paiement, now(), code, categorie, session.get("op", ""), pid))
     db().commit()
     return code
 
@@ -466,18 +467,22 @@ def qr(code):
 def login():
     err = ""
     if request.method == "POST":
-        if request.form["pw"] == ADMIN_PASSWORD:
+        op = request.form.get("op", "").strip()[:40]
+        if request.form["pw"] == ADMIN_PASSWORD and op:
             session["admin"] = True
+            session["op"] = op
             return redirect(url_for("admin"))
-        err = T("Mot de passe incorrect", "Incorrect password")
+        err = T("Mot de passe incorrect ou nom manquant", "Incorrect password or missing name")
     return page(render_template_string("""<h1>{{ T('Organisateurs','Organizers') }}</h1><div class="card"><form method="post">
+<label>{{ T('Votre nom (apparaîtra dans « Validé par »)','Your name (shown in “Validated by”)') }}</label>
+<input name="op" required maxlength="40" autocomplete="name" value="{{ op }}" autofocus>
 <label>{{ T('Mot de passe','Password') }}</label>
-<div style="position:relative"><input type="password" name="pw" id="pw" autofocus style="padding-right:56px">
+<div style="position:relative"><input type="password" name="pw" id="pw" style="padding-right:56px">
 <button type="button" id="eye" aria-label="{{ T('Afficher le mot de passe','Show password') }}" title="{{ T('Afficher / masquer','Show / hide') }}"
  style="position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0;padding:6px 10px;background:none;color:#1b1b1b;font-size:1.3rem;border-radius:8px">👁</button></div>
 <script>document.getElementById('eye').onclick=function(){var i=document.getElementById('pw'),h=i.type==='password';
 i.type=h?'text':'password';this.textContent=h?'🙈':'👁';this.setAttribute('aria-label',h?'{{ T('Masquer le mot de passe','Hide password') }}':'{{ T('Afficher le mot de passe','Show password') }}')}</script>
-<p class="err">{{ err }}</p><button>{{ T('Entrer','Enter') }}</button></form></div>""", err=err))
+<p class="err">{{ err }}</p><button>{{ T('Entrer','Enter') }}</button></form></div>""", err=err, op=request.form.get("op", "")))
 
 
 def cle_alpha(r):
@@ -534,7 +539,7 @@ def admin():
 <a class="btn xl" href="{{ url_for('export') }}">{{ T('📊 Fichier Excel (à jour)','📊 Excel file (up to date)') }}</a>
 <a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 <a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>
-<a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }}</a></div>
+<a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }} ({{ op }})</a></div>
 <div class="card">{{ T('Inscrits','Registered') }} : <b>{{ st.total }}</b> · {{ T('Payés','Paid') }} : <b>{{ st.payes or 0 }}</b> ·
 {{ T('Caisse','Cash collected') }} : <b>{{ st.caisse }} F</b> · {{ T('Entrés','Entered') }} : <b>{{ st.entres or 0 }}</b><br>
 <small>{{ T('Comité','Committee') }} : <b>{{ st.comite or 0 }}</b> · Standard : <b>{{ (st.payes or 0) - (st.comite or 0) }}</b> {{ T('(payés)','(paid)') }}</small></div>
@@ -558,6 +563,7 @@ def admin():
 {% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
 <td>{% if r.statut=='paye' %}<span class="tag ok">{{ T('✔ PAYÉ','✔ PAID') }}</span><br><small>{{ r.montant }} F · {{ T('Espèces','Cash') if r.mode_paiement=='Espèces' else (r.mode_paiement or '') }}</small>
 {% else %}<span class="tag att">{{ T('✖ NON PAYÉ','✖ UNPAID') }}</span>{% endif %}
+{% if r.valide_par %}<br><small>{{ T('Validé par','Validated by') }} <b>{{ r.valide_par }}</b></small>{% endif %}
 {% if r.categorie=='Comité' %}<br><span class="tag cm">{{ T('★ Comité','★ Committee') }}</span>{% endif %}
 {% if r.entre_le %}<br><span class="tag in">{{ T('🚪 Entré','🚪 Entered') }} {{ r.entre_le[11:16] }}</span>{% endif %}</td>
 <td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">{{ T('🎫 Billet','🎫 Ticket') }}</a>
@@ -577,7 +583,7 @@ def admin():
 <form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit='return confirm({{ (T("Supprimer","Delete") ~ " " ~ r.nom ~ " (" ~ r.ref ~ ") " ~ avert ~ " ? " ~ T("Action définitive.","This cannot be undone.")) | tojson }})'>
 <button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form></div></td></tr>{% endfor %}</table>""",
-        rows=rows, st=st, q=q, f=f, prix=PRIX, wa=wa_link), "wide")
+        rows=rows, st=st, q=q, f=f, prix=PRIX, wa=wa_link, op=session.get("op", "")), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
@@ -732,13 +738,13 @@ def export():
     wb = Workbook(); ws = wb.active; ws.title = "Participants"
     ws.append([T("Réf", "Ref"), T("Nom", "Name"), T("Téléphone", "Phone"), T("Inscrit le", "Registered on"),
                T("Statut", "Status"), T("Catégorie", "Category"), T("Montant (F CFA)", "Amount (F CFA)"), T("Mode", "Method"),
-               T("ID transaction", "Transaction ID"), T("Validé le", "Validated on"), T("Code billet", "Ticket code"),
+               T("ID transaction", "Transaction ID"), T("Validé le", "Validated on"), T("Validé par", "Validated by"), T("Code billet", "Ticket code"),
                T("Entré le", "Entered on")])
     for r in sorted(db().execute("SELECT * FROM participants").fetchall(), key=cle_alpha):
         ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"],
                    str(T("Payé", "Paid") if r["statut"] == "paye" else T("En attente", "Pending")),
                    str(T("Comité", "Committee") if r["categorie"] == "Comité" else "Standard"), r["montant"],
-                   str(T("Espèces", "Cash")) if r["mode_paiement"] == "Espèces" else r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
+                   str(T("Espèces", "Cash")) if r["mode_paiement"] == "Espèces" else r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["valide_par"], r["code"], r["entre_le"]])
     buf = io.BytesIO(); wb.save(buf)
     return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f"attachment; filename=participants-{datetime.now(TZ).strftime('%d%m-%H%M')}.xlsx",
