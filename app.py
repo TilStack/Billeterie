@@ -540,6 +540,9 @@ Caisse : <b>{{ st.caisse }} F</b> · Entrés : <b>{{ st.entres or 0 }}</b></div>
 <td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">🎫 Billet</a>
 <a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">⬇ Image</a>
 <a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
+<form method="post" action="{{ url_for('modifier_montant', pid=r.id) }}">
+<input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
+<button class="btn sm out">✎ Modifier le montant</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}">
 <select name="mode" style="width:auto;padding:6px"><option>MTN MoMo</option><option>Orange Money</option><option>Espèces</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ prix }}" list="montants" title="Montant payé (F CFA)" style="width:105px;padding:6px">
@@ -567,6 +570,14 @@ def valider(pid):
     p = db().execute("SELECT statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
     if p["statut"] != "paye":
         emettre_billet(pid, montant_form(), request.form.get("mode", ""), request.form.get("refp", "").strip())
+    return redirect(url_for("admin"))
+
+
+@app.route("/admin/montant/<int:pid>", methods=["POST"])
+@admin_required
+def modifier_montant(pid):
+    db().execute("UPDATE participants SET montant=? WHERE id=? AND statut='paye'", (montant_form(), pid))
+    db().commit()
     return redirect(url_for("admin"))
 
 
