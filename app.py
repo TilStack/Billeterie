@@ -403,9 +403,15 @@ def accueil():
 <p>{{ T('Les inscriptions se sont terminées le 20 déc. 2026. Pour toute question :','Registration ended on 20 Dec 2026. For any question:') }} {{ num }}</p></div>""", num=NUM_PAIEMENT))
     if request.method == "POST":
         nom = request.form["nom"].strip()
-        tel = request.form["telephone"].strip()
-        if len(nom) < 3 or len(tel) < 8:
-            erreur = T("Nom et numéro de téléphone valides requis.", "A valid full name and phone number are required.")
+        tel = tel_norm(request.form["telephone"])
+        if len(nom) < 3:
+            erreur = T("Nom et prénom requis.", "A full name is required.")
+        elif not tel:
+            erreur = T("Numéro invalide : un numéro camerounais comporte 9 chiffres et commence par 6 (ex. 6XX XXX XXX).",
+                       "Invalid number: a Cameroonian number has 9 digits and starts with 6 (e.g. 6XX XXX XXX).")
+        elif tel_existe(tel):
+            erreur = T("Ce numéro est déjà enregistré. Si c'est bien toi, contacte l'organisateur au " + NUM_PAIEMENT + ".",
+                       "This number is already registered. If it is you, please contact the organizer at " + NUM_PAIEMENT + ".")
         elif nom_existe(nom):
             erreur = T("Ce nom est déjà enregistré. Si c'est bien toi, contacte l'organisateur au " + NUM_PAIEMENT + ".",
                        "This name is already registered. If it is you, please contact the organizer at " + NUM_PAIEMENT + ".")
@@ -432,7 +438,7 @@ def accueil():
 <label><input type="radio" name="categorie" value="Comité"><span><b>{{ T('Billet Comité','Committee ticket') }}</b><em>{{ '{:,}'.format(prix_c).replace(',',' ') }} F CFA</em></span></label></div>
 <label>{{ T('Nom et prénom','First and last name') }}</label><input name="nom" required autocomplete="name" placeholder="{{ T('Ex. : Jean Mballa','e.g. Jean Mballa') }}">
 <small class="hint">{{ T("Inscris-toi avec ton <b>nom et prénom tels qu'on te connaît</b>, pour éviter toute confusion.",'Register with your <b>first and last name as people know you</b>, to avoid any confusion.') }}</small>
-<label>{{ T('Téléphone (WhatsApp)','Phone (WhatsApp)') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX">
+<label>{{ T('Téléphone (WhatsApp)','Phone (WhatsApp)') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX" inputmode="numeric" pattern="[0-9 +]{9,17}" maxlength="17" title="9 chiffres, ex. 6XX XXX XXX">
 {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
 <button>{{ T('Continuer','Continue') }}</button></form></div>
 <p class="sub">{{ T('📍 À 100 m du Collège Pilote · Dress code #BLANC chic &amp; classe','📍 100 m from Collège Pilote · Dress code #WHITE chic &amp; classy') }}</p>
@@ -600,6 +606,20 @@ def cle_nom(nom):
     return " ".join(n.casefold().split())
 
 
+def tel_norm(tel):
+    """Numéro camerounais mobile : 9 chiffres commençant par 6 (indicatif 237 / +237 / 00237 accepté). None si invalide."""
+    d = "".join(c for c in tel if c.isdigit())
+    if d.startswith("00237"):
+        d = d[5:]
+    elif d.startswith("237") and len(d) == 12:
+        d = d[3:]
+    return d if len(d) == 9 and d[0] == "6" else None
+
+
+def tel_existe(tel):
+    return any(tel_norm(r["telephone"]) == tel for r in db().execute("SELECT telephone FROM participants").fetchall())
+
+
 def nom_existe(nom):
     k = cle_nom(nom)
     return any(cle_nom(r["nom"]) == k for r in db().execute("SELECT nom FROM participants").fetchall())
@@ -719,9 +739,16 @@ def ajout():
     if nom_existe(nom):
         session["msg"] = str(T(f"« {nom} » est déjà enregistré : aucun doublon créé.", f"“{nom}” is already registered: no duplicate created."))
         return redirect(url_for("admin"))
+    tel = tel_norm(request.form["telephone"])
+    if not tel:
+        session["msg"] = str(T("Numéro invalide : 9 chiffres commençant par 6.", "Invalid number: 9 digits starting with 6."))
+        return redirect(url_for("admin"))
+    if tel_existe(tel):
+        session["msg"] = str(T(f"Le numéro {tel} est déjà enregistré : aucun doublon créé.", f"Number {tel} is already registered: no duplicate created."))
+        return redirect(url_for("admin"))
     ref = "TB-" + secrets.token_hex(2).upper()
     pid = db().insert("INSERT INTO participants(ref,nom,telephone,cree_le) VALUES(?,?,?,?)",
-                      (ref, nom, request.form["telephone"].strip(), now()))
+                      (ref, nom, tel, now()))
     emettre_billet(pid, montant_form(), "Espèces", "", categorie_form())
     return redirect(url_for("admin"))
 

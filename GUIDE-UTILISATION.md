@@ -48,7 +48,7 @@ Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande une confirmation.
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
 
 ### Pas de doublon
-Le site refuse d'enregistrer deux fois le même nom, aussi bien à l'inscription que dans « Ajouter un participant déjà payé » (un message l'indique).
+Le site refuse d'enregistrer deux fois le même **nom** ou le même **numéro de téléphone**, aussi bien à l'inscription que dans « Ajouter un participant déjà payé » (un message l'indique). Le numéro doit être un numéro camerounais : **9 chiffres commençant par 6** (ex. 677 12 34 56) ; l'indicatif +237 est accepté et retiré automatiquement.
 
 ### Lire la liste
 - Pastille verte **✔ PAYÉ** / rouge **✖ NON PAYÉ**, **★ Comité** pour les billets Comité, **Validé par** (nom de l'opérateur) et **🚪 Entré** avec l'heure.
@@ -81,5 +81,6 @@ Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les donn
 - **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
 - **Doublon** : supprimer la ligne **non payée** en trop.
 - **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou cliquer sur **↩ Annuler la validation** (voir plus bas).
+- **« Numéro invalide »** : vérifier qu'il y a 9 chiffres et que le numéro commence par 6. **« Ce numéro est déjà enregistré »** : la personne est déjà inscrite (un numéro = une inscription).
 - **« Ce nom est déjà enregistré »** : un même nom ne peut être inscrit qu'une seule fois (accents, majuscules et espaces en trop sont ignorés). Pour inscrire une autre personne du même nom, ajouter un élément distinctif (ex. une initiale : « Robinson K. »), ou supprimer l'inscription **non payée** existante si c'est une erreur.
 - Contact organisateur : **+237 675-137-234**.
