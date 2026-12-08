@@ -13,6 +13,7 @@ from functools import wraps
 from urllib.parse import quote
 
 import qrcode
+import unicodedata
 from PIL import Image, ImageDraw, ImageFont
 from flask import (Flask, Response, abort, g, redirect, render_template_string,
                    request, send_file, session, url_for)
@@ -369,6 +370,13 @@ def login():
 <p class="err">{{ err }}</p><button>Entrer</button></form></div>""", err=err))
 
 
+def cle_alpha(r):
+    """Tri alphabétique français : sans accents ni majuscules (é = e, ç = c), œ = oe."""
+    n = unicodedata.normalize("NFD", r["nom"].replace("œ", "oe").replace("Œ", "OE"))
+    n = "".join(c for c in n if not unicodedata.combining(c))
+    return (" ".join(n.casefold().split()), r["id"])
+
+
 def wa_link(r):
     tel = "".join(c for c in r["telephone"] if c.isdigit())
     if not tel.startswith("237"):
@@ -383,7 +391,8 @@ def wa_link(r):
 def admin():
     q = request.args.get("q", "").strip()
     rows = db().execute("""SELECT * FROM participants WHERE LOWER(nom) LIKE LOWER(?) OR telephone LIKE ? OR ref LIKE ?
-                           ORDER BY statut, id DESC""", (f"%{q}%",) * 3).fetchall()
+                           """, (f"%{q}%",) * 3).fetchall()
+    rows.sort(key=cle_alpha)
     st = db().execute("""SELECT COUNT(*) total, COALESCE(SUM(CASE WHEN statut='paye' THEN 1 ELSE 0 END),0) payes, COALESCE(SUM(montant),0) caisse,
                          COALESCE(SUM(CASE WHEN entre_le IS NOT NULL THEN 1 ELSE 0 END),0) entres FROM participants""").fetchone()
     return page(render_template_string("""
@@ -556,7 +565,7 @@ def export():
     wb = Workbook(); ws = wb.active; ws.title = "Participants"
     ws.append(["Réf", "Nom", "Téléphone", "Inscrit le", "Statut", "Montant (F CFA)", "Mode", "ID transaction",
                "Validé le", "Code billet", "Entré le"])
-    for r in db().execute("SELECT * FROM participants ORDER BY id"):
+    for r in sorted(db().execute("SELECT * FROM participants").fetchall(), key=cle_alpha):
         ws.append([r["ref"], r["nom"], r["telephone"], r["cree_le"], r["statut"], r["montant"],
                    r["mode_paiement"], r["ref_paiement"], r["valide_le"], r["code"], r["entre_le"]])
     buf = io.BytesIO(); wb.save(buf)
