@@ -47,6 +47,9 @@ Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande une confirmation.
 ### Corriger un paiement déjà validé
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
 
+### Retrouver son billet (participant)
+Sur la page d'accueil, le lien **« Retrouver mon billet »** permet de récupérer son billet à tout moment : le participant saisit sa **référence TB-XXXX** et le **téléphone** utilisé à l'inscription. S'il a oublié sa référence, le lien **« J'ai oublié ma référence »** lui permet de chercher avec son **nom et prénom + téléphone**. Si le paiement est validé, le billet s'affiche ; sinon un message précise qu'il est inscrit mais pas encore validé. Après 10 essais ratés, la recherche est bloquée 10 minutes.
+
 ### Liste par pages
 La liste affiche **15 personnes par page**, classées par ordre alphabétique. En bas de la liste, les boutons **« ← Précédents »** et **« Suivants 15 → »** font défiler les pages, avec l'indication « Page 2 / 5 ». Les filtres (Payés, Non payés, Comité) et la recherche fonctionnent aussi par pages, et après une validation ou une annulation tu restes sur la même page. Le fichier Excel contient toujours **toute** la liste choisie, pas seulement la page affichée.
 

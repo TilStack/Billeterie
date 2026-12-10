@@ -405,7 +405,8 @@ def accueil():
     if not ouvert():
         return page(render_template_string("""<p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p><h1>TOUT EN BLANC</h1>
 <div class="card center"><h2>{{ T('Inscriptions closes','Registration is closed') }}</h2>
-<p>{{ T('Les inscriptions se sont terminées le 20 déc. 2026. Pour toute question :','Registration ended on 20 Dec 2026. For any question:') }} {{ num }}</p></div>""", num=NUM_PAIEMENT))
+<p>{{ T('Les inscriptions se sont terminées le 20 déc. 2026. Pour toute question :','Registration ended on 20 Dec 2026. For any question:') }} {{ num }}</p>
+<p><a class="btn or" href="{{ url_for('mon_billet') }}">🎫 {{ T('Retrouver mon billet','Find my ticket') }}</a></p></div>""", num=NUM_PAIEMENT))
     if request.method == "POST":
         nom = request.form["nom"].strip()
         tel = tel_norm(request.form["telephone"])
@@ -446,6 +447,7 @@ def accueil():
 <label>{{ T('Téléphone (WhatsApp)','Phone (WhatsApp)') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX" inputmode="numeric" pattern="[0-9 +]{9,17}" maxlength="17" title="9 chiffres, ex. 6XX XXX XXX">
 {% if erreur %}<p class="err">{{ erreur }}</p>{% endif %}
 <button>{{ T('Continuer','Continue') }}</button></form></div>
+<p class="center noprint"><a href="{{ url_for('mon_billet') }}">🎫 {{ T('Déjà inscrit(e) et payé(e) ? Retrouver mon billet','Already registered and paid? Find my ticket') }}</a></p>
 <p class="sub">{{ T('📍 À 100 m du Collège Pilote · Dress code #BLANC chic &amp; classe','📍 100 m from Collège Pilote · Dress code #WHITE chic &amp; classy') }}</p>
 <p class="verse">{{ T("« L'Éternel a fait pour nous de grandes choses ; nous sommes dans la joie. » — Psaume 126:3",'“The LORD has done great things for us; we are glad.” — Psalm 126:3') }}</p>""", prix=PRIX, prix_c=PRIX_COMITE, erreur=erreur,
         compte=render_template_string(COMPTE, end=int(DEADLINE.timestamp() * 1000))))
@@ -479,6 +481,78 @@ def demande(ref):
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
         msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}. (Capture d'écran du paiement jointe)",
                     f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}. (Screenshot of the payment attached)"))))
+
+
+ESSAIS = {}  # IP -> [horodatages] des recherches ratées (limite simple, par instance)
+
+
+def trop_d_essais():
+    ip = request.remote_addr or "?"
+    t = time.time()
+    ESSAIS[ip] = [x for x in ESSAIS.get(ip, []) if t - x < 600]
+    return len(ESSAIS[ip]) >= 10
+
+
+def essai_rate():
+    ESSAIS.setdefault(request.remote_addr or "?", []).append(time.time())
+    time.sleep(0.8)
+
+
+@app.route("/mon-billet", methods=["GET", "POST"])
+def mon_billet():
+    """Retrouver son billet : téléphone + référence TB-XXXX ; ou, si la référence est oubliée, nom + téléphone."""
+    msg = ""
+    oubli = request.args.get("oubli") == "1" or request.form.get("mode") == "oubli"
+    if request.method == "POST":
+        tel = tel_norm(request.form.get("telephone", ""))
+        if trop_d_essais():
+            msg = T("Trop d'essais. Réessaie dans 10 minutes ou contacte l'organisateur au " + NUM_PAIEMENT + ".",
+                    "Too many attempts. Try again in 10 minutes or contact the organizer at " + NUM_PAIEMENT + ".")
+        elif not tel:
+            msg = T("Numéro invalide : 9 chiffres commençant par 6.", "Invalid number: 9 digits starting with 6.")
+        else:
+            p = None
+            if oubli:
+                k = cle_nom(request.form.get("nom", ""))
+                p = next((r for r in db().execute("SELECT * FROM participants").fetchall()
+                          if tel_norm(r["telephone"]) == tel and cle_nom(r["nom"]) == k), None) if k else None
+            else:
+                ref = request.form.get("ref", "").strip().upper().replace(" ", "")
+                if ref and not ref.startswith("TB-"):
+                    ref = "TB-" + ref
+                r = db().execute("SELECT * FROM participants WHERE ref=?", (ref,)).fetchone()
+                p = r if r and tel_norm(r["telephone"]) == tel else None
+            if not p:
+                essai_rate()
+                msg = T("Aucune inscription trouvée avec ces informations. Vérifie et réessaie.",
+                        "No registration found with this information. Check and try again.")
+            elif p["statut"] == "paye":
+                return redirect(url_for("billet", code=p["code"]))
+            else:
+                return page(render_template_string("""<h1>{{ T('Inscription trouvée','Registration found') }}</h1>
+<div class="card center"><p>✔ {{ T('Tu es bien inscrit(e), mais ton paiement n’a pas encore été validé par un organisateur.','You are registered, but your payment has not been validated by an organizer yet.') }}</p>
+<p>{{ T('Ton billet apparaîtra ici dès la validation.','Your ticket will be available here once validated.') }}</p>
+<a class="btn or" href="{{ url_for('demande', ref=p.ref) }}">{{ T('Voir comment payer','See how to pay') }}</a>
+<p><a class="btn out" href="{{ url_for('accueil') }}">← {{ T('Retour','Back') }}</a></p></div>""", p=p))
+    return page(render_template_string("""<p class="noprint" style="margin:6px 0 0"><a class="btn sm out" href="{{ url_for('accueil') }}">← {{ T('Retour','Back') }}</a></p>
+<h1>{{ T('Retrouver mon billet','Find my ticket') }}</h1>
+<div class="card">
+{% if msg %}<p class="err"><b>{{ msg }}</b></p>{% endif %}
+{% if not oubli %}
+<form method="post"><input type="hidden" name="mode" value="ref">
+<label>{{ T('Référence (reçue à l’inscription)','Reference (received at registration)') }}</label><input name="ref" required placeholder="TB-XXXX" autocomplete="off">
+<label>{{ T('Téléphone utilisé à l’inscription','Phone used at registration') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX" inputmode="numeric">
+<button>{{ T('Voir mon billet','Show my ticket') }}</button></form>
+<p><a href="{{ url_for('mon_billet', oubli=1) }}">{{ T("J'ai oublié ma référence","I forgot my reference") }}</a></p>
+{% else %}
+<p>{{ T('Pas de référence ? Entre ton nom et ton téléphone, tels que tu les as saisis à l’inscription.','No reference? Enter your name and phone as entered at registration.') }}</p>
+<form method="post"><input type="hidden" name="mode" value="oubli">
+<label>{{ T('Nom et prénom','Full name') }}</label><input name="nom" required autocomplete="name">
+<label>{{ T('Téléphone','Phone') }}</label><input name="telephone" type="tel" required placeholder="6XX XXX XXX" inputmode="numeric">
+<button>{{ T('Chercher mon billet','Find my ticket') }}</button></form>
+<p><a href="{{ url_for('mon_billet') }}">← {{ T("J'ai ma référence","I have my reference") }}</a></p>
+{% endif %}
+<p><small class="hint">{{ T("Le billet n'est disponible qu'après validation du paiement par un organisateur.","The ticket is only available after an organizer validates your payment.") }}</small></p></div>""", msg=msg, oubli=oubli))
 
 
 @app.route("/billet/<code>")
