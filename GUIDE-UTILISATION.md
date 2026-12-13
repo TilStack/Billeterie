@@ -47,6 +47,9 @@ Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande une confirmation.
 ### Corriger un paiement déjà validé
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
 
+### Confirmation d'enregistrement
+Dès que le participant valide le formulaire, une boîte de dialogue avec un **✔ vert** s'affiche : « Enregistrement effectué ! Ta réservation est bien enregistrée… Inutile de t'inscrire une deuxième fois. » Il clique sur **Continuer** pour voir les étapes de paiement (numéros, référence, capture d'écran par WhatsApp). La boîte ne s'affiche qu'une fois, juste après l'inscription.
+
 ### Retrouver son billet (participant)
 Sur la page d'accueil, le lien **« Retrouver mon billet »** permet de récupérer son billet à tout moment : le participant saisit sa **référence TB-XXXX** et le **téléphone** utilisé à l'inscription. S'il a oublié sa référence, le lien **« J'ai oublié ma référence »** lui permet de chercher avec son **nom et prénom + téléphone**. Si le paiement est validé, le billet s'affiche ; sinon un message précise qu'il est inscrit mais pas encore validé. Après 10 essais ratés, la recherche est bloquée 10 minutes.
 

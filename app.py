@@ -373,6 +373,15 @@ body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay .fees{
 .hint{display:block;margin:-4px 0 10px;color:#6b5a24}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:16px 0;text-align:center}.pager .btn{margin:0}
 body.t-nuit .pager{color:#f1ead6}
+.ovl{position:fixed;inset:0;z-index:99;background:#000a;display:flex;align-items:center;justify-content:center;padding:18px;animation:fade .25s}
+.dlg{background:#fffdf7;border:2px solid var(--or2);border-radius:22px;padding:26px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px #0007;animation:pop .35s cubic-bezier(.2,1.3,.4,1)}
+.dlg h2{font-family:Cinzel,Georgia,serif;margin:.4em 0 .3em;font-size:1.35rem}.dlg p{margin:.5em 0}
+.chk{width:84px;height:84px;margin:0 auto}.chk svg{width:100%;height:100%}
+.chk circle{fill:#e4f4e8;stroke:#2e7d4a;stroke-width:3;stroke-dasharray:152;stroke-dashoffset:152;animation:draw .5s .1s forwards}
+.chk path{fill:none;stroke:#2e7d4a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:draw .4s .5s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{from{opacity:0}}@keyframes pop{from{transform:scale(.85);opacity:0}}
+body.t-nuit .dlg{background:#1f1f26;border-color:#4a4330;color:#f1ead6}
+@media(prefers-reduced-motion:reduce){.dlg,.ovl,.chk circle,.chk path{animation:none}.chk circle,.chk path{stroke-dashoffset:0}}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
@@ -426,7 +435,7 @@ def accueil():
             db().execute("INSERT INTO participants(ref,nom,telephone,cree_le,categorie) VALUES(?,?,?,?,?)",
                          (ref, nom, tel, now(), categorie_form()))
             db().commit()
-            return redirect(url_for("demande", ref=ref))
+            return redirect(url_for("demande", ref=ref, ok=1))
     return page(render_template_string("""
 <p class="sub">{{ T('La Jeunesse de','The Youth of') }}<br><b style="font-size:1.05rem;letter-spacing:.2em">Kotto Bonamoussadi</b><br>{{ T('présente · édition 2026','presents · 2026 edition') }}</p>
 <p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p>
@@ -460,6 +469,19 @@ def demande(ref):
         return redirect(url_for("billet", code=p["code"]))
     prix = prix_de(p["categorie"])
     return page(render_template_string("""
+{% if ok %}<div class="ovl" id="okdlg" role="dialog" aria-modal="true" aria-labelledby="oktitle">
+<div class="dlg"><div class="chk"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg></div>
+<h2 id="oktitle">{{ T('Enregistrement effectué !','Registration done!') }}</h2>
+<p>{{ T('Ta réservation est bien enregistrée au nom de','Your booking is registered under the name') }} <b>{{ p.nom }}</b> ({{ p.ref }}).</p>
+<p><b>{{ T("Inutile de t'inscrire une deuxième fois.","No need to register again.") }}</b></p>
+<p><small>{{ T("Il te reste à payer et à envoyer ta capture d'écran pour recevoir ton billet.","You still need to pay and send your screenshot to receive your ticket.") }}</small></p>
+<button type="button" id="okbtn" class="btn or">{{ T('Continuer','Continue') }} →</button></div></div>
+<script>
+(function(){var d=document.getElementById('okdlg'),b=document.getElementById('okbtn');
+function fermer(){d.remove();document.body.style.overflow='';if(history.replaceState)history.replaceState(null,'',location.pathname)}
+document.body.style.overflow='hidden';b.addEventListener('click',fermer);b.focus();
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('okdlg'))fermer()})})();
+</script>{% endif %}
 <p class="noprint" style="margin:6px 0 0"><a class="btn sm out" href="{{ url_for('accueil') }}">← {{ T('Retour','Back') }}</a></p>
 <h1>{{ T('Presque fini,','Almost done,') }} {{ p.nom.split()[0] }}{{ T(' !','!') }}</h1>
 <div class="card">
@@ -477,7 +499,7 @@ def demande(ref):
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 <p class="hint" style="margin:10px 0 4px"><b>{{ T("J'ai payé — envoyer la capture par WhatsApp :",'I have paid — send the screenshot on WhatsApp:') }}</b></p>
 {% for aff,wa in wa_caps %}<a class="btn wa" style="margin-bottom:6px" href="https://wa.me/{{ wa }}?text={{ msg }}">📲 WhatsApp {{ aff }}</a>{% endfor %}
-<p><a class="btn out" href="{{ url_for('accueil') }}">← {{ T("Retour à l'accueil","Back to home") }}</a></p></div>""", p=p, prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT, wa_caps=WA_CAPTURES,
+<p><a class="btn out" href="{{ url_for('accueil') }}">← {{ T("Retour à l'accueil","Back to home") }}</a></p></div>""", p=p, ok=request.args.get("ok") == "1", prix=prix, num=NUM_PAIEMENT, comptes=COMPTES_PAIEMENT, wa_caps=WA_CAPTURES,
         numwa="".join(c for c in NUM_PAIEMENT if c.isdigit()),
         msg=quote(T(f"Bonjour, j'ai payé {prix} F CFA pour la soirée Tout en Blanc. Nom : {p['nom']}. Référence : {p['ref']}. (Capture d'écran du paiement jointe)",
                     f"Hello, I paid {prix} F CFA for the Tout en Blanc party. Name: {p['nom']}. Reference: {p['ref']}. (Screenshot of the payment attached)"))))
