@@ -382,6 +382,43 @@ body.t-nuit .pager{color:#f1ead6}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{from{opacity:0}}@keyframes pop{from{transform:scale(.85);opacity:0}}
 body.t-nuit .dlg{background:#1f1f26;border-color:#4a4330;color:#f1ead6}
 @media(prefers-reduced-motion:reduce){.dlg,.ovl,.chk circle,.chk path{animation:none}.chk circle,.chk path{stroke-dashoffset:0}}
+/* mode nuit v2 : contrastes et cohérence */
+html:has(body.t-nuit){color-scheme:dark}
+body.t-nuit a{color:#e6c569}body.t-nuit a.btn{color:inherit}
+body.t-nuit .hint,body.t-nuit label,body.t-nuit small{color:#d8ccaa}
+body.t-nuit .hint b{color:#f6e7b4}
+body.t-nuit button,body.t-nuit .btn{box-shadow:none}
+body.t-nuit button:not(.btn){background:linear-gradient(180deg,#e6c569,#b8892b);color:#1b1b1b}
+body.t-nuit input::placeholder{color:#8d8571}
+body.t-nuit input:focus,body.t-nuit select:focus{outline:2px solid #e6c569;border-color:#e6c569}
+body.t-nuit .btn.or{background:linear-gradient(180deg,#e6c569,#b8892b);color:#1b1b1b}
+body.t-nuit .btn.out,body.t-nuit .nav .btn,body.t-nuit .filtres .btn{background:#26262e;color:#f1ead6;border:1px solid #4a4330}
+body.t-nuit .btn.out:hover,body.t-nuit .nav .btn:hover,body.t-nuit .filtres .btn:hover{background:#31313b}
+body.t-nuit .btn.sm.pay{background:#16351f;color:#8fe0a6;border:1px solid #2c5a3a}
+body.t-nuit .btn.sm.wa,body.t-nuit .btn.wa{background:#128c4a;color:#fff;border:0}
+body.t-nuit .btn.sm.wa{background:#16351f;color:#8fe0a6;border:1px solid #2c5a3a}
+body.t-nuit .btn.del,body.t-nuit .nav .btn.del{background:#3a1c1c;color:#ff9a90;border:1px solid #6b2f2f}
+body.t-nuit .btn.del:hover{background:#4a2323}
+body.t-nuit #val,body.t-nuit .card .btn.xl{background:#2e7d4a!important;color:#fff!important}
+body.t-nuit .tag{border:1px solid transparent}
+body.t-nuit .att{background:#3a1c1c;color:#ffb0a8;border-color:#6b2f2f}
+body.t-nuit .ok{background:#16351f;color:#8fe0a6;border-color:#2c5a3a}
+body.t-nuit .cm{background:#2c2147;color:#cdb8ff;border-color:#4a3a7a}
+body.t-nuit .in{background:#14294a;color:#9cc4ff;border-color:#2b4a7a}
+body.t-nuit .err{color:#ff8a80}
+body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay b{color:#f6e7b4}
+body.t-nuit .pill{background:#14141a;border:1px solid #4a4330}
+body.t-nuit .badge{background:#14141a}
+body.t-nuit .stats b{color:#f6e7b4}
+body.t-nuit table{color:#f1ead6}
+body.t-nuit tr{background:#1f1f26!important}
+body.t-nuit tr.np td{background:#2a1c1e!important}body.t-nuit tr.pp td{background:#17261c!important}
+body.t-nuit select option{background:#15151a;color:#f1ead6}
+body.t-nuit .chk circle{fill:#16351f;stroke:#5fcf85}body.t-nuit .chk path{stroke:#5fcf85}
+body.t-nuit .dlg h2{color:#f6e7b4}
+body.t-nuit h1{filter:none}
+body.t-nuit #eye{color:#e6c569!important;background:none!important}
+body.t-nuit ::selection{background:#e6c569;color:#1b1b1b}
 button.load{opacity:.75;cursor:wait;pointer-events:none}
 button.load::before{content:"";display:inline-block;width:.9em;height:.9em;margin-right:.55em;vertical-align:-.1em;
 border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
