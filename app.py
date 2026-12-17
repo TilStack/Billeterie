@@ -188,6 +188,15 @@ t();setInterval(t,1000)})();
 </script>"""
 
 
+def date_fr(v):
+    """'2026-12-17 14:32:05' -> '17/12/2026 à 14:32' (valeur vide ou illisible : renvoyée telle quelle)."""
+    try:
+        d = datetime.strptime(str(v)[:16], "%Y-%m-%d %H:%M")
+    except ValueError:
+        return v or ""
+    return d.strftime("%d/%m/%Y") + str(T(" à ", " at ")) + d.strftime("%H:%M")
+
+
 def now():
     return datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -868,7 +877,7 @@ def admin():
 <p class="center noprint" style="margin:6px 0"><small>{{ total_liste }} {{ T('personne(s) dans cette liste · le fichier Excel suit la liste choisie','person(s) in this list · the Excel file follows the chosen list') }}</small></p>
 <form><input type="hidden" name="f" value="{{ f }}"><input name="q" value="{{ q }}" placeholder="{{ T('Rechercher nom / tél / réf','Search name / phone / ref') }}"></form>
 <table><tr><th>{{ T('Réf','Ref') }}</th><th>{{ T('Nom','Name') }}</th><th>{{ T('Statut','Status') }}</th><th></th></tr>
-{% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small></td>
+{% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small><br><small class="dt">📅 {{ T('Inscrit le','Registered on') }} {{ dt(r.cree_le) }}</small></td>
 <td>{% if r.statut=='paye' %}<span class="tag ok">{{ T('✔ PAYÉ','✔ PAID') }}</span><br><small>{{ r.montant }} F · {{ T('Espèces','Cash') if r.mode_paiement=='Espèces' else (r.mode_paiement or '') }}</small>
 {% else %}<span class="tag att">{{ T('✖ NON PAYÉ','✖ UNPAID') }}</span>{% endif %}
 {% if r.valide_par %}<br><small>{{ T('Validé par','Validated by') }} <b>{{ r.valide_par }}</b></small>{% endif %}
@@ -897,7 +906,7 @@ def admin():
 {% if pg > 1 %}<a class="btn out" href="{{ url_for('admin', q=q, f=f, p=pg-1) }}">← {{ T('Précédents','Previous') }}</a>{% else %}<span></span>{% endif %}
 <span>{{ T('Page','Page') }} <b>{{ pg }}</b> / {{ pages }}<br><small>{{ (pg-1)*per+1 }}–{{ [pg*per, total_liste]|min }} {{ T('sur','of') }} {{ total_liste }}</small></span>
 {% if pg < pages %}<a class="btn out" href="{{ url_for('admin', q=q, f=f, p=pg+1) }}">{{ T('Suivants','Next') }} {{ per }} →</a>{% else %}<span></span>{% endif %}</div>{% endif %}""",
-        rows=rows, st=st, q=q, f=f, pg=pg, pages=pages, per=PAR_PAGE, total_liste=total_liste, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, op=session.get("op", ""), msg=session.pop("msg", ""), role=session.get("role")), "wide")
+        rows=rows, st=st, q=q, f=f, pg=pg, pages=pages, per=PAR_PAGE, total_liste=total_liste, prix=PRIX, prix_c=PRIX_COMITE, wa=wa_link, dt=date_fr, op=session.get("op", ""), msg=session.pop("msg", ""), role=session.get("role")), "wide")
 
 
 @app.route("/admin/ajout", methods=["POST"])
