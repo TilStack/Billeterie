@@ -47,6 +47,10 @@ Sur une ligne **PAYÉ**, **↩ Annuler la validation** demande une confirmation.
 ### Corriger un paiement déjà validé
 Sur une ligne **PAYÉ**, modifier la catégorie et/ou le montant puis cliquer sur **✎ Modifier**. Le changement apparaît aussi dans l'Excel.
 
+**Réservé à l'administrateur.** Seul l'administrateur voit et peut utiliser ces corrections ; les opérateurs ne les ont pas.
+
+Sur une ligne **NON PAYÉ**, si la personne s'est trompée de billet (Standard au lieu de Comité, par exemple), choisir la bonne catégorie puis cliquer sur **✎ Changer le billet**. La personne reste **non payée**, mais la ligne indique désormais **« À payer : 10 000 F »** (ou 5 000 F), sa page de paiement affiche le bon montant, et la validation sera pré-remplie avec cette catégorie et ce montant.
+
 ### Confirmation d'enregistrement
 Dès que le participant valide le formulaire, une boîte de dialogue avec un **✔ vert** s'affiche : « Enregistrement effectué ! Ta réservation est bien enregistrée… Inutile de t'inscrire une deuxième fois. » Il clique sur **Continuer** pour voir les étapes de paiement (numéros, référence, capture d'écran par WhatsApp). La boîte ne s'affiche qu'une fois, juste après l'inscription.
 
@@ -89,7 +93,7 @@ Bouton **Fichier Excel** : le fichier est généré à chaque clic avec les donn
 
 ## 3. En cas de problème
 - **Le participant a payé mais n'a pas de billet** : vérifier dans `/admin` que son paiement est bien validé (pastille verte), puis renvoyer le lien via **WhatsApp**.
-- **Mauvais montant ou mauvaise catégorie** : utiliser **✎ Modifier** sur la ligne.
+- **Mauvais montant ou mauvaise catégorie** : l'administrateur utilise **✎ Modifier** (payé) ou **✎ Changer le billet** (non payé) sur la ligne.
 - **Billet déjà utilisé** : la personne est déjà entrée ; vérifier l'heure indiquée avant de refuser.
 - **Doublon** : supprimer la ligne **non payée** en trop.
 - **Paiement validé par erreur** : un paiement validé ne se supprime pas. Corriger la catégorie/montant avec **✎ Modifier**, ou cliquer sur **↩ Annuler la validation** (voir plus bas).

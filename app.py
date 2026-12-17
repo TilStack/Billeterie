@@ -879,17 +879,17 @@ def admin():
 <table><tr><th>{{ T('Réf','Ref') }}</th><th>{{ T('Nom','Name') }}</th><th>{{ T('Statut','Status') }}</th><th></th></tr>
 {% for r in rows %}<tr class="{{ 'pp' if r.statut=='paye' else 'np' }}"><td>{{ r.ref }}</td><td>{{ r.nom }}<br><small>{{ r.telephone }}</small><br><small class="dt">📅 {{ T('Inscrit le','Registered on') }} {{ dt(r.cree_le) }}</small></td>
 <td>{% if r.statut=='paye' %}<span class="tag ok">{{ T('✔ PAYÉ','✔ PAID') }}</span><br><small>{{ r.montant }} F · {{ T('Espèces','Cash') if r.mode_paiement=='Espèces' else (r.mode_paiement or '') }}</small>
-{% else %}<span class="tag att">{{ T('✖ NON PAYÉ','✖ UNPAID') }}</span>{% endif %}
+{% else %}<span class="tag att">{{ T('✖ NON PAYÉ','✖ UNPAID') }}</span><br><small>{{ T('À payer','To pay') }} : <b>{{ prix_c if r.categorie=='Comité' else prix }} F</b></small>{% endif %}
 {% if r.valide_par %}<br><small>{{ T('Validé par','Validated by') }} <b>{{ r.valide_par }}</b></small>{% endif %}
 {% if r.categorie=='Comité' %}<br><span class="tag cm">{{ T('★ Comité','★ Committee') }}</span>{% endif %}
 {% if r.entre_le %}<br><span class="tag in">{{ T('🚪 Entré','🚪 Entered') }} {{ r.entre_le[11:16] }}</span>{% endif %}</td>
 <td><div class="acts">{% if r.statut=='paye' %}<a class="btn sm out" href="{{ url_for('billet', code=r.code) }}">{{ T('🎫 Billet','🎫 Ticket') }}</a>
 <a class="btn sm out" href="{{ url_for('billet_png', code=r.code) }}?dl=1">{{ T('⬇ Image','⬇ Image') }}</a>
 <a class="btn sm wa" href="{{ wa(r) }}">📲 WhatsApp</a>
-<form method="post" action="{{ url_for('modifier_montant', pid=r.id) }}">
+{% if role=='admin' %}<form method="post" action="{{ url_for('modifier_montant', pid=r.id) }}">
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ r.montant or prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
-<button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>
+<button class="btn sm out">{{ T('✎ Modifier','✎ Edit') }}</button></form>{% endif %}
 <form method="post" action="{{ url_for('annuler', pid=r.id) }}" onsubmit='return confirm({{ T("Annuler la validation de","Cancel the validation of")|tojson }} + " " + {{ r.nom|tojson }} + " ?\\n\\n" + {{ T("Le billet sera invalidé et la personne repassera en « non payé ».","The ticket will be void and the person goes back to unpaid.")|tojson }})'>
 <button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}"
@@ -899,6 +899,10 @@ def admin():
 <input name="montant" type="number" min="0" step="500" value="{{ prix_c if r.categorie=='Comité' else prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <input name="refp" placeholder="{{ T('ID transaction','Transaction ID') }}" style="width:120px;padding:6px">
 <button class="btn sm pay">{{ T('✔ Payé','✔ Paid') }}</button></form>{% endif %}
+{% if r.statut!='paye' and role=='admin' %}<form method="post" action="{{ url_for('changer_categorie', pid=r.id) }}"
+ onsubmit='return confirm({{ T("Changer le billet de","Change the ticket of")|tojson }} + " " + {{ r.nom|tojson }} + " → " + this.categorie.value + " ?")'>
+<select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard ({{ prix }} F)</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }} ({{ prix_c }} F)</option></select>
+<button class="btn sm out">{{ T('✎ Changer le billet','✎ Change ticket') }}</button></form>{% endif %}
 {% if r.statut!='paye' %}<form method="post" action="{{ url_for('supprimer', pid=r.id) }}"
  onsubmit='return confirm({{ T("Supprimer","Delete")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ? " + {{ T("Action définitive.","This cannot be undone.")|tojson }})'>
 <button class="btn sm del">{{ T('🗑 Supprimer','🗑 Delete') }}</button></form>{% endif %}</div></td></tr>{% endfor %}</table>
@@ -940,11 +944,27 @@ def valider(pid):
 
 
 @app.route("/admin/montant/<int:pid>", methods=["POST"])
-@admin_required
+@admin_only
 def modifier_montant(pid):
     db().execute("UPDATE participants SET montant=?, categorie=? WHERE id=? AND statut='paye'",
                  (montant_form(), categorie_form(), pid))
     db().commit()
+    return retour_admin()
+
+
+@app.route("/admin/categorie/<int:pid>", methods=["POST"])
+@admin_only
+def changer_categorie(pid):
+    """Corrige le type de billet d'une personne NON payée (le montant à payer suit la catégorie)."""
+    r = db().execute("SELECT nom, statut FROM participants WHERE id=?", (pid,)).fetchone() or abort(404)
+    cat = categorie_form()
+    if r["statut"] == "paye":
+        session["msg"] = str(T("Cette personne a déjà payé : utilise « ✎ Modifier ».", "This person already paid: use “✎ Edit”."))
+    else:
+        db().execute("UPDATE participants SET categorie=? WHERE id=? AND statut!='paye'", (cat, pid))
+        db().commit()
+        session["msg"] = str(T(f"{r['nom']} : billet {cat} — à payer {prix_de(cat)} F CFA.",
+                               f"{r['nom']}: {cat} ticket — to pay {prix_de(cat)} F CFA."))
     return retour_admin()
 
 
