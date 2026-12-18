@@ -38,10 +38,10 @@ TZ = ZoneInfo("Africa/Douala")
 DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-20T23:59:59")).replace(tzinfo=TZ)
 NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")  # contact / WhatsApp organisateur
 # WhatsApp qui reçoivent les captures d'écran des dépôts
-WA_CAPTURES = [("682 597 814", "237682597814"), ("693 012 976", "237693012976")]
+WA_CAPTURES = [("693 012 976", "237693012976")]
 # Numéros de réception des paiements : (opérateur, numéro, titulaire, tel: international, couleur)
-COMPTES_PAIEMENT = [("Orange Money", "688 146 222", "Tcheudeu Nicolaïde", "+237688146222", "#ff7900"),
-                    ("MTN Mobile Money", "682 597 814", "Ange Pascal", "+237682597814", "#1f6fd0")]
+# Paiement UNIQUEMENT par Orange Money (alerte arnaque sur l'ancien numéro MTN, 18 déc. 2026)
+COMPTES_PAIEMENT = [("Orange Money", "688 146 222", "Tcheudeu Nicolaïde", "+237688146222", "#ff7900")]
 DB = os.environ.get("DB_PATH", os.path.join(os.path.dirname(__file__), "participants.db"))
 
 app = Flask(__name__)
@@ -377,6 +377,8 @@ label.ch{display:block}
 .pay{border:1px solid #eadfb8;border-radius:14px;padding:12px;margin:8px 0;background:#fff;display:grid;grid-template-columns:54px 1fr;gap:2px 12px;align-items:center}
 .pay>*{grid-column:2}.pay .lg{grid-column:1;grid-row:1/span 4;width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem;letter-spacing:-.02em;font-family:Poppins,Arial,sans-serif}
 .lg.om{background:#ff7900;color:#fff;border-radius:6px}.lg.mtn{background:#ffcc00;color:#1b1b1b;border-radius:50%;font-size:.8rem}
+.alerte{background:#fff0e0;border:1.5px solid #e08a2c;color:#7a3b00;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.9rem;line-height:1.35}
+body.t-nuit .alerte{background:#3a2412;border-color:#a8601c;color:#ffcf9a}
 .pay .num{font-size:1.25rem;font-weight:600;letter-spacing:.04em}.pay .fees{color:#a0371b;font-weight:600}.pay .btn{justify-self:start;margin-top:6px}
 body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay .fees{color:#ff9a7a}
 .hint{display:block;margin:-4px 0 10px;color:#6b5a24}
@@ -490,6 +492,7 @@ def accueil():
 <p class="sub">{{ T('Jeux · Loisirs · Danse · Défilés','Games · Leisure · Dance · Fashion shows') }}</p>
 <div class="badge duo"><span>5 000<small>F · Standard</small></span><span>10 000<small>F · {{ T("Comité","Committee") }}</small></span></div>
 {{ compte|safe }}
+<div class="alerte center"><b>🚨 {{ T('Paiement uniquement par Orange Money : 688 146 222','Payment by Orange Money only: 688 146 222') }}</b><br><small>{{ T("N'envoie rien à un autre numéro.","Do not send anything to another number.") }}</small></div>
 <div class="card">
 <b>{{ T('Réserve ta place','Book your spot') }}</b> <small>({{ T("jusqu'au dimanche 20 déc. à minuit",'until Sunday, Dec 20 at midnight') }})</small>
 <form method="post">
@@ -532,14 +535,14 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.ge
 <h1>{{ T('Presque fini,','Almost done,') }} {{ p.nom.split()[0] }}{{ T(' !','!') }}</h1>
 <div class="card">
 <p><span class="tag {{ 'cm' if p.categorie=='Comité' else 'att' }}">{{ T('Billet Comité','Committee ticket') if p.categorie=='Comité' else T('Billet Standard','Standard ticket') }}</span></p>
-<p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('par Mobile Money, au choix :','by Mobile Money, either to:') }}</p>
-{% for op,n,tit,tel,col in comptes %}<div class="pay"><span class="lg {{ 'mtn' if 'MTN' in op else 'om' }}" aria-hidden="true">{{ 'MoMo' if 'MTN' in op else 'OM' }}</span><b>{{ op }}</b><span class="num">{{ n }}</span><small>{{ tit }}</small>
-{% if 'MTN' in op %}<small class="fees">{{ T('⚠ Avec les frais, svp (envoie le montant + les frais de transfert).','⚠ Fees included, please (send the amount + the transfer fees).') }}</small>{% endif %}
+<div class="alerte"><b>🚨 {{ T('Paiement uniquement par Orange Money.','Payment by Orange Money only.') }}</b><br>{{ T("N'envoie rien à un autre numéro (risque d'arnaque signalé sur l'ancien numéro MTN).","Do not send anything to any other number (a scam risk was reported on the former MTN number).") }}</div>
+<p>1. {{ T('Envoie','Send') }} <b>{{ prix }} F CFA</b> {{ T('par Orange Money au numéro suivant :','by Orange Money to this number:') }}</p>
+{% for op,n,tit,tel,col in comptes %}<div class="pay"><span class="lg om" aria-hidden="true">OM</span><b>{{ op }}</b><span class="num">{{ n }}</span><small>{{ tit }}</small>
 <button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ n.replace(' ','') }}');this.textContent='{{ T('✔ Copié','✔ Copied') }}'">{{ T('📋 Copier le numéro','📋 Copy the number') }}</button></div>{% endfor %}
 <p>2. {{ T('Mets cette référence en motif/message :','Put this reference in the payment note/message:') }}</p>
 <p class="big"><b id="ref">{{ p.ref }}</b></p>
 <button type="button" class="btn sm out" onclick="navigator.clipboard.writeText('{{ p.ref }}');this.textContent='{{ T('✔ Copiée','✔ Copied') }}'">{{ T('📋 Copier la référence','📋 Copy the reference') }}</button>
-<p>3. {{ T("Après ton dépôt, fais une <b>capture d'écran</b> de la confirmation (SMS ou écran de l'application) et <b>envoie-la par WhatsApp à l'un de ces numéros</b> (boutons ci-dessous) : <b>682 597 814</b> / <b>693 012 976</b>.",'After your payment, take a <b>screenshot</b> of the confirmation (SMS or app screen) and <b>send it on WhatsApp to these numbers</b> (buttons below): <b>682 597 814</b> / <b>693 012 976</b>.') }}</p>
+<p>3. {{ T("Après ton dépôt, fais une <b>capture d'écran</b> de la confirmation (SMS ou écran de l'application) et <b>envoie-la par WhatsApp au</b> <b>693 012 976</b> (bouton ci-dessous).",'After your payment, take a <b>screenshot</b> of the confirmation (SMS or app screen) and <b>send it on WhatsApp to</b> <b>693 012 976</b> (button below).') }}</p>
 <p>4. {{ T("Dès que l'organisateur confirme le paiement, ton <b>billet électronique</b> apparaît sur cette page (garde ce lien) ou t'est envoyé sur WhatsApp.",'As soon as the organizer confirms your payment, your <b>electronic ticket</b> appears on this page (keep this link) or is sent to you on WhatsApp.') }}</p>
 <p><i>{{ T("Sans paiement confirmé, aucun billet n'est délivré.",'No ticket is issued without a confirmed payment.') }}</i></p>
 <a class="btn or" href="">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
@@ -894,7 +897,7 @@ def admin():
 <button class="btn sm out">{{ T('↩ Annuler la validation','↩ Cancel validation') }}</button></form>
 {% else %}<form method="post" action="{{ url_for('valider', pid=r.id) }}"
  onsubmit='return confirm({{ T("Valider le paiement de","Confirm the payment of")|tojson }} + " " + {{ r.nom|tojson }} + " (" + {{ r.ref|tojson }} + ") ?\\n\\n" + this.montant.value + " F CFA · " + this.categorie.value + " · " + this.mode.value + "\\n\\n" + {{ T("Vérifie bien le SMS de paiement. Une fois validé, ce participant ne pourra plus être supprimé.", "Check the payment SMS carefully. Once validated, this participant can no longer be deleted.")|tojson }})'>
-<select name="mode" style="width:auto;padding:6px"><option value="MTN MoMo">MTN MoMo</option><option value="Orange Money">Orange Money</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
+<select name="mode" style="width:auto;padding:6px"><option value="Orange Money">Orange Money</option><option value="MTN MoMo">MTN MoMo</option><option value="Espèces">{{ T('Espèces','Cash') }}</option></select>
 <select name="categorie" style="width:auto;padding:6px"><option value="Standard" {{ 'selected' if r.categorie!='Comité' }}>Standard</option><option value="Comité" {{ 'selected' if r.categorie=='Comité' }}>{{ T('Comité','Committee') }}</option></select>
 <input name="montant" type="number" min="0" step="500" value="{{ prix_c if r.categorie=='Comité' else prix }}" list="montants" title="{{ T('Montant payé (F CFA)','Amount paid (F CFA)') }}" style="width:105px;padding:6px">
 <input name="refp" placeholder="{{ T('ID transaction','Transaction ID') }}" style="width:120px;padding:6px">
