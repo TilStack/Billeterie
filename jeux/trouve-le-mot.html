@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trouve le mot — Tout en Blanc 2026</title>
+<style>
+:root{--bg1:#2b2b33;--bg2:#0d0d11;--txt:#f6efdc;--or:#e6c569;--or2:#b8892b;--tile:#fdfaf2;--tilet:#1b1b1b;--ok:#2fbf71;--ko:#ff5a4f}
+body.clair{--bg1:#ffffff;--bg2:#f3e7c3;--txt:#1b1b1b;--tile:#1b1b1b;--tilet:#f6efdc}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Poppins","Segoe UI",Arial,sans-serif;color:var(--txt);overflow:hidden;
+background:radial-gradient(circle at 50% 0,var(--bg1) 0,var(--bg2) 75%) fixed;user-select:none}
+#scene{height:100vh;display:grid;grid-template-rows:auto 1fr auto;padding:2.2vh 3vw}
+header{display:flex;justify-content:space-between;align-items:center;gap:2vw}
+.titre{font-family:"Cinzel",Georgia,serif;font-weight:800;letter-spacing:.14em;font-size:clamp(18px,2.6vw,46px);
+background:linear-gradient(180deg,#f3d77a,#b8892b 60%,#8a6414);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cat{font-size:clamp(16px,2.2vw,40px);font-weight:600;letter-spacing:.2em;text-transform:uppercase;padding:.35em 1.1em;
+border:2px solid var(--or);border-radius:999px;color:var(--or)}
+.cpt{font-size:clamp(14px,1.8vw,32px);opacity:.8;min-width:7ch;text-align:right}
+main{display:flex;align-items:center;justify-content:center;gap:4vw;min-height:0}
+#zone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;min-width:0}
+#tuiles{display:flex;flex-wrap:wrap;justify-content:center;gap:1.1vw;width:100%}
+.t{width:var(--s);height:calc(var(--s)*1.18);background:var(--tile);color:var(--tilet);border:.35vw solid var(--or);border-radius:18%/15%;
+display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--s)*.68);
+font-family:"Cinzel",Georgia,serif;box-shadow:0 .6vw 1.8vw #0008;will-change:transform}
+.t.bon{background:var(--ok);color:#fff;border-color:#fff}
+.t.ko{background:var(--ko);color:#fff;border-color:#fff}
+#mot{font-size:clamp(20px,3.4vw,64px);font-weight:600;opacity:0;transform:translateY(10px);transition:.5s;text-align:center;color:var(--or)}
+#mot b{color:var(--txt);letter-spacing:.1em}
+#mot.on{opacity:1;transform:none}
+#chrono{position:relative;width:min(30vw,48vh);aspect-ratio:1;flex:none}
+#chrono svg{width:100%;height:100%;transform:rotate(-90deg)}
+#chrono circle{fill:none;stroke-width:9}
+#chrono .fond{stroke:#ffffff22}
+#chrono .arc{stroke:var(--or);stroke-linecap:round;transition:stroke .3s}
+#chrono.urgent .arc{stroke:var(--ko)}
+#chrono.urgent #sec{color:var(--ko);animation:puls .5s infinite alternate}
+#sec{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:"Cinzel",Georgia,serif;
+font-weight:800;font-size:min(14vw,22vh)}
+#etat{position:absolute;left:0;right:0;bottom:-3.2vh;text-align:center;font-size:clamp(12px,1.4vw,24px);letter-spacing:.2em;text-transform:uppercase;opacity:.75}
+@keyframes puls{to{transform:scale(1.12)}}
+footer{display:flex;justify-content:center;gap:1vw;flex-wrap:wrap;transition:opacity .4s;min-height:6vh}
+body.calme footer,body.calme{cursor:none}body.calme footer{opacity:0}
+button{font:inherit;cursor:pointer;color:var(--txt);background:#ffffff14;border:1px solid #ffffff33;border-radius:999px;padding:.55em 1.3em;font-size:clamp(13px,1.3vw,22px)}
+button:hover{background:#ffffff30}
+button.prim{background:linear-gradient(180deg,#e6c569,#b8892b);color:#1b1b1b;border:0;font-weight:700}
+kbd{opacity:.6;font-size:.8em;margin-left:.4em}
+#ed{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:9;padding:3vh 3vw}
+#ed.on{display:flex}
+#ed .boite{background:#1b1b22;color:#f6efdc;border:2px solid var(--or);border-radius:18px;padding:22px;width:min(900px,100%);max-height:94vh;display:flex;flex-direction:column;gap:12px;user-select:text}
+#ed textarea{flex:1;min-height:40vh;background:#101015;color:#f6efdc;border:1px solid #ffffff33;border-radius:10px;padding:12px;font:16px/1.5 Consolas,monospace;resize:none}
+#ed label{display:flex;gap:8px;align-items:center;font-size:15px}
+#ed input[type=number]{width:70px;padding:6px;border-radius:8px;border:1px solid #ffffff44;background:#101015;color:#fff;font-size:16px}
+#ed .ligne{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+#ed p{margin:0;font-size:14px;opacity:.75}
+.silence{opacity:.5}
+</style>
+</head>
+<body>
+<div id="scene">
+  <header>
+    <div class="titre">TROUVE LE MOT</div>
+    <div class="cat" id="cat">—</div>
+    <div class="cpt" id="cpt">0 / 0</div>
+  </header>
+  <main>
+    <div id="zone">
+      <div id="tuiles"></div>
+      <div id="mot"></div>
+    </div>
+    <div id="chrono">
+      <svg viewBox="0 0 120 120"><circle class="fond" cx="60" cy="60" r="54"/><circle class="arc" id="arc" cx="60" cy="60" r="54"/></svg>
+      <div id="sec">15</div>
+      <div id="etat">Prêt</div>
+    </div>
+  </main>
+  <footer id="barre">
+    <button id="bPrec">◀ Précédent <kbd>←</kbd></button>
+    <button id="bGo" class="prim">▶ Lancer <kbd>Espace</kbd></button>
+    <button id="bRev">👁 Révéler <kbd>R</kbd></button>
+    <button id="bSuiv">Suivant ▶ <kbd>→</kbd></button>
+    <button id="bSon">🔊 Son <kbd>M</kbd></button>
+    <button id="bPlein">⛶ Plein écran <kbd>F</kbd></button>
+    <button id="bEd">⚙ Mots &amp; durée <kbd>E</kbd></button>
+  </footer>
+</div>
+
+<div id="ed">
+  <div class="boite">
+    <b style="font-size:20px">Liste des mots</b>
+    <p>Un mot par ligne : <code>MOT | Catégorie | durée en secondes (facultatif)</code>. Les accents sont conservés. Exemple : <code>ABRAHAM | Bible | 20</code></p>
+    <textarea id="liste" spellcheck="false"></textarea>
+    <div class="ligne">
+      <label>Durée par défaut (s) <input type="number" id="dur" min="3" max="120" value="15"></label>
+      <label><input type="checkbox" id="auto"> Lancer le chrono automatiquement au mot suivant</label>
+    </div>
+    <div class="ligne">
+      <button class="prim" id="eOk">✔ Appliquer</button>
+      <button id="eMel">🔀 Mélanger l'ordre</button>
+      <button id="eRaz">↺ Liste d'origine</button>
+      <button id="eNo">Fermer <kbd>Échap</kbd></button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===== Liste d'origine (30 mots) — modifiable dans le jeu avec le bouton « Mots & durée » ===== */
+const DEFAUT = `ABRAHAM | Bible
+AMITIÉ | Vie
+FAMILLE | Famille
+LOUANGE | Église
+JEUNESSE | Fête
+SALOMON | Bible
+COURAGE | Vie
+COUSIN | Famille
+PRIÈRE | Église
+MUSIQUE | Fête
+GOLIATH | Bible
+PATIENCE | Vie
+MARIAGE | Famille
+CANTIQUE | Église
+DANSE | Fête
+ÉGYPTE | Bible
+TRAVAIL | Vie
+ENFANT | Famille
+BAPTÊME | Église
+DÉFILÉ | Fête
+BÉTHLÉEM | Bible
+LIBERTÉ | Vie
+ONCLE | Famille
+PASTEUR | Église
+MINUIT | Fête
+PARABOLE | Bible
+ÉVANGILE | Bible
+DÉLUGE | Bible
+APÔTRE | Bible
+TANTE | Famille`;
+
+const $ = id => document.getElementById(id);
+const LS = { get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
+const params = new URLSearchParams(location.search);
+
+let mots = [], i = 0, dureeDef = +LS.get("tlm_dur", 15) || 15, auto = LS.get("tlm_auto","0")==="1", muet = LS.get("tlm_mute","0")==="1";
+if (params.get("t")) dureeDef = +params.get("t") || dureeDef;
+let etat = "attente";       // attente | marche | pause | revele
+let restant = 0, dureeMot = 15, fin = 0, raf = 0, dernierBip = -1;
+
+/* ---------- données ---------- */
+function lettres(m){ return Array.from(m.normalize("NFC").toUpperCase().replace(/[^\p{L}]/gu,"")); }
+function melange(arr, ref){
+  const a = arr.slice();
+  if (a.length < 2 || new Set(a).size < 2) return a;
+  let n = 0;
+  do { for (let k=a.length-1;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); [a[k],a[j]]=[a[j],a[k]]; } n++; }
+  while (a.join("")===ref.join("") && n<50);
+  return a;
+}
+function lire(texte){
+  return texte.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
+    const p = l.split("|").map(x=>x.trim());
+    const bon = lettres(p[0]);
+    if (bon.length<2) return null;
+    const d = parseInt(p[2],10);
+    return { mot:p[0].toUpperCase(), cat:p[1]||"", dur: d>0?d:0, bon, desordre: melange(bon,bon) };
+  }).filter(Boolean);
+}
+function charger(texte){ mots = lire(texte); i = 0; }
+
+/* ---------- affichage ---------- */
+function tailleTuile(n){ // taille en vw, adaptée au nombre de lettres et à la largeur dispo (~ 58vw)
+  return Math.min(11, (58 - (n-1)*1.1) / n, 11);
+}
+function afficher(){
+  const m = mots[i]; if(!m) return;
+  $("cat").textContent = m.cat || "Mot mystère";
+  $("cpt").textContent = (i+1)+" / "+mots.length;
+  const box = $("tuiles"); box.innerHTML = "";
+  box.style.setProperty("--s", tailleTuile(m.bon.length)+"vw");
+  m.desordre.forEach(c=>{ const d=document.createElement("div"); d.className="t"; d.textContent=c; d.dataset.c=c; box.appendChild(d); });
+  $("mot").className=""; $("mot").innerHTML="";
+  dureeMot = m.dur || dureeDef; restant = dureeMot; etat = "attente";
+  majChrono(); majBoutons();
+  if (auto) demarrer();
+}
+function majChrono(){
+  const s = Math.max(0, restant);
+  $("sec").textContent = etat==="revele" ? "0" : Math.ceil(s);
+  const C = 2*Math.PI*54, ratio = etat==="revele"?0:s/dureeMot;
+  const arc=$("arc"); arc.style.strokeDasharray=C; arc.style.strokeDashoffset=C*(1-ratio);
+  $("chrono").classList.toggle("urgent", etat==="marche" && s<=5);
+  $("etat").textContent = {attente:"Prêt",marche:"Chrono en cours",pause:"En pause",revele:"Temps écoulé"}[etat];
+}
+function majBoutons(){
+  $("bGo").innerHTML = etat==="marche" ? "⏸ Pause <kbd>Espace</kbd>" : etat==="revele" ? "➜ Continuer <kbd>Espace</kbd>" : (etat==="pause"?"▶ Reprendre":"▶ Lancer")+" <kbd>Espace</kbd>";
+  $("bSon").innerHTML = (muet?"🔇 Son coupé":"🔊 Son")+" <kbd>M</kbd>";
+}
+
+/* ---------- chrono ---------- */
+function boucle(){
+  if (etat!=="marche") return;
+  restant = (fin - performance.now())/1000;
+  const entier = Math.ceil(restant);
+  if (restant<=3 && restant>0 && entier!==dernierBip){ dernierBip=entier; bip(660,.12); }
+  if (restant<=0){ restant=0; majChrono(); reveler(true); return; }
+  majChrono(); raf = requestAnimationFrame(boucle);
+}
+function demarrer(){
+  if (etat==="revele") return;
+  if (etat==="attente") restant = dureeMot;
+  fin = performance.now()+restant*1000; etat="marche"; dernierBip=-1; majBoutons(); cancelAnimationFrame(raf); boucle();
+}
+function pause(){ if(etat!=="marche") return; etat="pause"; cancelAnimationFrame(raf); majChrono(); majBoutons(); }
+function basculer(){ if(etat==="marche") pause(); else if(etat==="revele") suivant(); else demarrer(); }
+
+/* ---------- révélation : les lettres reprennent leur place (animation FLIP) ---------- */
+function reveler(tempsEcoule){
+  if (etat==="revele" || !mots[i]) return;
+  cancelAnimationFrame(raf);
+  const m = mots[i], box = $("tuiles"), tuiles = Array.from(box.children);
+  const avant = new Map(tuiles.map(t=>[t,t.getBoundingClientRect()]));
+  const pool = tuiles.slice(), ordre = [];
+  m.bon.forEach(c=>{ const k = pool.findIndex(t=>t.dataset.c===c); ordre.push(pool.splice(k,1)[0]); });
+  ordre.forEach(t=>box.appendChild(t));
+  ordre.forEach((t,k)=>{
+    const a = avant.get(t), b = t.getBoundingClientRect();
+    t.style.transition="none"; t.style.transform=`translate(${a.left-b.left}px,${a.top-b.top}px)`;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      t.style.transition=`transform .9s cubic-bezier(.3,1.2,.4,1) ${k*60}ms`; t.style.transform="none";
+      t.classList.add(tempsEcoule?"ko":"bon");
+      setTimeout(()=>{ t.classList.remove("ko"); t.classList.add("bon"); }, 900+k*60);
+    }));
+  });
+  etat="revele"; restant=0; majChrono(); majBoutons();
+  $("mot").innerHTML = "Le mot était : <b>"+m.mot.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</b>";
+  setTimeout(()=>$("mot").classList.add("on"), 500);
+  if (tempsEcoule) buzzer(); else bip(880,.25);
+}
+function suivant(){ if(i<mots.length-1){ i++; afficher(); } else { fanfare(); } }
+function precedent(){ if(i>0){ i--; afficher(); } }
+
+/* ---------- sons (WebAudio, aucun fichier) ---------- */
+let ac;
+function son(f,d,type,vol){
+  if (muet) return; try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(), g=ac.createGain(); o.type=type||"sine"; o.frequency.value=f;
+    g.gain.setValueAtTime(vol||.2, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+d);
+  }catch(e){}
+}
+function bip(f,d){ son(f,d,"sine",.25); }
+function buzzer(){ son(180,.7,"sawtooth",.25); }
+function fanfare(){ [523,659,784,1047].forEach((f,k)=>setTimeout(()=>son(f,.35,"triangle",.25),k*180)); $("etat").textContent="Fin de la liste"; }
+
+/* ---------- éditeur ---------- */
+function exporter(){ return mots.map(m=>m.mot+" | "+m.cat+(m.dur?" | "+m.dur:"")).join("\n"); }
+function ouvrirEd(){ pause(); $("liste").value = LS.get("tlm_liste", DEFAUT); $("dur").value = dureeDef; $("auto").checked = auto; $("ed").classList.add("on"); }
+function fermerEd(){ $("ed").classList.remove("on"); }
+function appliquer(){
+  const l = lire($("liste").value); if(!l.length){ alert("La liste est vide."); return; }
+  LS.set("tlm_liste",$("liste").value); dureeDef = Math.min(120,Math.max(3,+$("dur").value||15)); LS.set("tlm_dur",dureeDef);
+  auto = $("auto").checked; LS.set("tlm_auto",auto?"1":"0"); charger($("liste").value); fermerEd(); afficher();
+}
+function melangerListe(){
+  const l=$("liste").value.split(/\r?\n/).filter(x=>x.trim());
+  for(let k=l.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[l[k],l[j]]=[l[j],l[k]];}
+  $("liste").value=l.join("\n");
+}
+
+/* ---------- commandes ---------- */
+$("bGo").onclick=basculer; $("bRev").onclick=()=>reveler(false); $("bSuiv").onclick=suivant; $("bPrec").onclick=precedent;
+$("bSon").onclick=()=>{muet=!muet;LS.set("tlm_mute",muet?"1":"0");majBoutons();bip(700,.1)};
+$("bPlein").onclick=()=>{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}) };
+$("bEd").onclick=ouvrirEd; $("eOk").onclick=appliquer; $("eNo").onclick=fermerEd; $("eMel").onclick=melangerListe;
+$("eRaz").onclick=()=>{ $("liste").value=DEFAUT; };
+document.addEventListener("keydown",e=>{
+  if ($("ed").classList.contains("on")){ if(e.key==="Escape") fermerEd(); return; }
+  const k=e.key;
+  if (k===" "||k==="Enter"){ e.preventDefault(); basculer(); }
+  else if (k==="ArrowRight"||k==="n"||k==="N"||k==="PageDown"){ suivant(); }
+  else if (k==="ArrowLeft"||k==="p"||k==="P"||k==="PageUp"){ precedent(); }
+  else if (k==="r"||k==="R"){ reveler(false); }
+  else if (k==="f"||k==="F"){ $("bPlein").onclick(); }
+  else if (k==="m"||k==="M"){ $("bSon").onclick(); }
+  else if (k==="e"||k==="E"){ ouvrirEd(); }
+  else if (k==="t"||k==="T"){ document.body.classList.toggle("clair"); }
+});
+/* barre et curseur discrets pendant la projection */
+let minuteur; function reveil(){ document.body.classList.remove("calme"); clearTimeout(minuteur); minuteur=setTimeout(()=>{ if(etat==="marche"||etat==="revele") document.body.classList.add("calme"); },3500); }
+["mousemove","mousedown","touchstart","keydown"].forEach(ev=>document.addEventListener(ev,reveil)); reveil();
+
+/* ---------- démarrage ---------- */
+charger(LS.get("tlm_liste", DEFAUT));
+afficher();
+</script>
+</body>
+</html>
