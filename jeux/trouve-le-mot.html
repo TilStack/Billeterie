@@ -106,7 +106,7 @@ kbd{opacity:.6;font-size:.8em;margin-left:.4em}
 
 <script>
 "use strict";
-/* ===== Liste d'origine (30 mots) — modifiable dans le jeu avec le bouton « Mots & durée » ===== */
+/* ===== Liste d'origine (40 mots) — modifiable dans le jeu avec le bouton « Mots & durée » ===== */
 const DEFAUT = `ABRAHAM | Bible
 AMITIÉ | Vie
 FAMILLE | Famille
@@ -136,7 +136,17 @@ PARABOLE | Bible
 ÉVANGILE | Bible
 DÉLUGE | Bible
 APÔTRE | Bible
-TANTE | Famille`;
+TANTE | Famille
+DOUALA | Villes
+CAMEROUN | Cameroun
+YAOUNDÉ | Villes
+NDOLÉ | Cameroun
+BAFOUSSAM | Villes
+INDOMPTABLES | Cameroun
+GAROUA | Villes
+MAKOSSA | Cameroun
+KRIBI | Villes
+PLANTAIN | Cameroun`;
 
 const $ = id => document.getElementById(id);
 const LS = { get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
