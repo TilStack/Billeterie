@@ -34,8 +34,8 @@ ADMIN_USER = os.environ.get("ADMIN_USER", "Admin")
 # ADMINS="Julie,President" : comptes de COMPTES ayant les droits de l'administrateur.
 # Opérateurs (validation des paiements) : COMPTES="Marie=<hash>;Paul=<hash>" (hash werkzeug, jamais le mot de passe en clair)
 TZ = ZoneInfo("Africa/Douala")
-# Fin des inscriptions : dimanche 20 déc. 2026 à 23:59:59 (heure du Cameroun). Surchargeable : DEADLINE=2026-12-20T23:59:59
-DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-20T23:59:59")).replace(tzinfo=TZ)
+# Fin des inscriptions : lundi 21 déc. 2026 à 23:59:59 (heure du Cameroun, prolongé). Surchargeable : DEADLINE=2026-12-21T23:59:59
+DEADLINE = datetime.fromisoformat(os.environ.get("DEADLINE", "2026-12-21T23:59:59")).replace(tzinfo=TZ)
 NUM_PAIEMENT = os.environ.get("NUM_PAIEMENT", "+237 675-137-234")  # contact / WhatsApp organisateur
 # WhatsApp qui reçoivent les captures d'écran des dépôts
 WA_CAPTURES = [("693 012 976", "237693012976")]
@@ -462,7 +462,7 @@ def accueil():
     if not ouvert():
         return page(render_template_string("""<p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p><h1>TOUT EN BLANC</h1>
 <div class="card center"><h2>{{ T('Inscriptions closes','Registration is closed') }}</h2>
-<p>{{ T('Les inscriptions se sont terminées le 20 déc. 2026. Pour toute question :','Registration ended on 20 Dec 2026. For any question:') }} {{ num }}</p>
+<p>{{ T('Les inscriptions se sont terminées le 21 déc. 2026. Pour toute question :','Registration ended on 21 Dec 2026. For any question:') }} {{ num }}</p>
 <p><a class="btn or" href="{{ url_for('mon_billet') }}">🎫 {{ T('Retrouver mon billet','Find my ticket') }}</a></p></div>""", num=NUM_PAIEMENT))
     if request.method == "POST":
         nom = request.form["nom"].strip()
@@ -494,7 +494,7 @@ def accueil():
 {{ compte|safe }}
 <div class="alerte center"><b>🚨 {{ T('Paiement uniquement par Orange Money : 688 146 222','Payment by Orange Money only: 688 146 222') }}</b><br><small>{{ T("N'envoie rien à un autre numéro.","Do not send anything to another number.") }}</small></div>
 <div class="card">
-<b>{{ T('Réserve ta place','Book your spot') }}</b> <small>({{ T("jusqu'au dimanche 20 déc. à minuit",'until Sunday, Dec 20 at midnight') }})</small>
+<b>{{ T('Réserve ta place','Book your spot') }}</b> <small>({{ T("jusqu'à ce soir, lundi 21 déc. à minuit",'until tonight, Monday Dec 21 at midnight') }})</small>
 <form method="post">
 <label>{{ T('Type de billet','Ticket type') }}</label>
 <div class="choix">
