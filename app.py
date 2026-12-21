@@ -488,7 +488,7 @@ def accueil():
 <p class="sub">{{ T('La Jeunesse de','The Youth of') }}<br><b style="font-size:1.05rem;letter-spacing:.2em">Kotto Bonamoussadi</b><br>{{ T('présente · édition 2026','presents · 2026 edition') }}</p>
 <p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p>
 <h1>TOUT EN BLANC</h1>
-<div class="date"><span class="pill">{{ T('Jeudi 24 déc. 2026','Thursday, Dec 24, 2026') }}</span><span class="pill">{{ T("22h → l'aube",'10 PM → dawn') }}</span></div>
+<div class="date"><span class="pill">{{ T('Jeudi 24 déc. 2026','Thursday, Dec 24, 2026') }}</span><span class="pill">{{ T("21h → l'aube",'9 PM → dawn') }}</span></div>
 <p class="sub">{{ T('Jeux · Loisirs · Danse · Défilés','Games · Leisure · Dance · Fashion shows') }}</p>
 <div class="badge duo"><span>5 000<small>F · Standard</small></span><span>10 000<small>F · {{ T("Comité","Committee") }}</small></span></div>
 {{ compte|safe }}
@@ -696,7 +696,7 @@ def fabriquer_billet(p):
     centre(p["code"], 1322, _f("DejaVuSerif-Bold.ttf", 46), NOIR, 8)
     # bandeau info
     d.rounded_rectangle((90, 1395, W - 90, 1465), 35, fill=NOIR)
-    centre(T("JEU. 24 DÉC. 2026  ·  22H  ·  DRESS CODE #BLANC", "THU. DEC 24, 2026  ·  10 PM  ·  DRESS CODE #WHITE"), 1414, _f("DejaVuSans-Bold.ttf", 26), OR2)
+    centre(T("JEU. 24 DÉC. 2026  ·  21H  ·  DRESS CODE #BLANC", "THU. DEC 24, 2026  ·  9 PM  ·  DRESS CODE #WHITE"), 1414, _f("DejaVuSans-Bold.ttf", 26), OR2)
     centre(T("À 100 m du Collège Pilote  ·  Un seul passage par billet", "100 m from Collège Pilote  ·  One entry per ticket"), 1485, _f("LiberationSerif-Italic.ttf", 32), (90, 70, 20))
     centre(T(f"PAYÉ : {p['montant']} F CFA", f"PAID: {p['montant']} F CFA"), 1530, _f("DejaVuSans-Bold.ttf", 26), OR)
     return img
