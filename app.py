@@ -379,6 +379,17 @@ label.ch{display:block}
 .lg.om{background:#ff7900;color:#fff;border-radius:6px}.lg.mtn{background:#ffcc00;color:#1b1b1b;border-radius:50%;font-size:.8rem}
 .alerte{background:#fff0e0;border:1.5px solid #e08a2c;color:#7a3b00;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.9rem;line-height:1.35}
 body.t-nuit .alerte{background:#3a2412;border-color:#a8601c;color:#ffcf9a}
+.quand{margin:14px 0 10px;text-align:center}
+.qdate{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:1.55rem;letter-spacing:.04em;line-height:1.15;margin-bottom:10px}
+.qh{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qh>div{background:var(--noir);color:var(--or2);border-radius:16px;padding:12px 8px;border:2px solid var(--or2)}
+.qh small{display:block;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:#fff;opacity:.85}
+.qh b{display:block;font-family:Cinzel,Georgia,serif;font-size:2rem;line-height:1.15;margin-top:2px}
+.qh .deb{background:linear-gradient(180deg,#f3d77a,#b8892b);color:#1b1b1b;border-color:#fff}
+.qh>div:first-child b{font-size:1.55rem;white-space:nowrap;line-height:2.6rem;margin-top:0}
+.qh .deb small{color:#1b1b1b}.qh .deb b{font-size:2.6rem}
+body.t-nuit .qdate{color:#f6e7b4}
+@media(max-width:380px){.qdate{font-size:1.3rem}.qh>div:first-child b{font-size:1.2rem;line-height:2.1rem}.qh .deb b{font-size:2.1rem}}
 .pay .num{font-size:1.25rem;font-weight:600;letter-spacing:.04em}.pay .fees{color:#a0371b;font-weight:600}.pay .btn{justify-self:start;margin-top:6px}
 body.t-nuit .pay{background:#1f1f26;border-color:#4a4330}body.t-nuit .pay .fees{color:#ff9a7a}
 .hint{display:block;margin:-4px 0 10px;color:#6b5a24}
@@ -488,7 +499,9 @@ def accueil():
 <p class="sub">{{ T('La Jeunesse de','The Youth of') }}<br><b style="font-size:1.05rem;letter-spacing:.2em">Kotto Bonamoussadi</b><br>{{ T('présente · édition 2026','presents · 2026 edition') }}</p>
 <p class="script">{{ T('Soirée de célébration','Celebration evening') }}</p>
 <h1>TOUT EN BLANC</h1>
-<div class="date"><span class="pill">{{ T('Jeudi 24 déc. 2026','Thursday, Dec 24, 2026') }}</span><span class="pill">{{ T("21h → l'aube",'9 PM → dawn') }}</span></div>
+<div class="quand"><div class="qdate">{{ T('Jeudi 24 décembre 2026','Thursday, December 24, 2026') }}</div>
+<div class="qh"><div><small>{{ T('Installation','Setup') }}</small><b>{{ T('20h30 – 21h','8:30 – 9 PM') }}</b></div>
+<div class="deb"><small>{{ T('Début','Start') }}</small><b>{{ T('21h','9 PM') }}</b></div></div></div>
 <p class="sub">{{ T('Jeux · Loisirs · Danse · Défilés','Games · Leisure · Dance · Fashion shows') }}</p>
 <div class="badge duo"><span>5 000<small>F · Standard</small></span><span>10 000<small>F · {{ T("Comité","Committee") }}</small></span></div>
 {{ compte|safe }}
