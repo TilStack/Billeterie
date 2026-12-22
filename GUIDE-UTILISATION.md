@@ -17,7 +17,7 @@ Le site existe en **français et en anglais** (boutons **FR | EN**) et propose t
 4. **Faire une capture d'écran** de la confirmation du paiement (SMS ou écran de l'application), puis l'envoyer par **WhatsApp** au **693 012 976** (bouton sur la page, message déjà prêt : **joindre la capture** avant d'envoyer).
 5. Après confirmation, le billet (image avec QR code) est reçu sur WhatsApp, ou apparaît sur la page du code TB-XXXX (bouton « Actualiser »). **Le présenter à l'entrée.**
 
-Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment le **lundi 21 décembre à minuit** (prolongé) (un compte à rebours est affiché sur le site).
+Aucun billet n'est délivré sans paiement confirmé. Les inscriptions ferment le **mardi 22 décembre à minuit** (prolongé) (un compte à rebours est affiché sur le site).
 
 ## 2. Pour les organisateurs
 ### Se connecter
