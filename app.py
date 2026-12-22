@@ -599,7 +599,7 @@ def mon_billet():
             if oubli:
                 k = cle_nom(request.form.get("nom", ""))
                 p = next((r for r in db().execute("SELECT * FROM participants").fetchall()
-                          if tel_norm(r["telephone"]) == tel and cle_nom(r["nom"]) == k), None) if k else None
+                          if tel_norm(r["telephone"]) == tel and nom_proche(k, r["nom"])), None) if k else None
             else:
                 ref = request.form.get("ref", "").strip().upper().replace(" ", "")
                 if ref and not ref.startswith("TB-"):
@@ -769,6 +769,21 @@ def cle_nom(nom):
     n = unicodedata.normalize("NFD", nom.replace("œ", "oe").replace("Œ", "OE"))
     n = "".join(c for c in n if not unicodedata.combining(c))
     return " ".join(n.casefold().split())
+
+
+def nom_proche(saisi, enregistre):
+    """Tolérant : même nom dans un autre ordre, nom partiel (prénom seul) ou petite faute de frappe."""
+    import difflib
+    a, b = cle_nom(saisi), cle_nom(enregistre)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    ta, tb = set(a.split()), set(b.split())
+    if any(len(x) >= 3 and x in tb for x in ta):
+        return True
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.8 or any(
+        len(x) >= 4 and difflib.get_close_matches(x, list(tb), n=1, cutoff=0.8) for x in ta)
 
 
 def ref_unique():
