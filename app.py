@@ -880,6 +880,7 @@ def admin():
 <div class="nav noprint">
 <a class="btn scan" href="{{ url_for('scan') }}">{{ T("📷 Scanner à l'entrée",'📷 Entrance scanner') }}</a>
 <a class="btn xl" href="{{ url_for('export', f=f) }}">{{ T('📊 Fichier Excel','📊 Excel file') }}{% if f %}<br><small>{{ {'payes':T('(payés)','(paid)'),'cp':T('(comité payés)','(paid committee)'),'np':T('(non payés)','(unpaid)')}[f] }}</small>{% endif %}</a>
+<a class="btn xl" href="{{ url_for('export_word', f=f or 'payes') }}">{{ T('📝 Liste Word','📝 Word list') }}<br><small>{{ T('(payés)','(paid)') if not f or f=='payes' else T('(filtre actuel)','(current filter)') }}</small></a>
 <a class="btn rf" href="{{ url_for('admin', q=q, f=f) }}">{{ T('🔄 Actualiser','🔄 Refresh') }}</a>
 {% if role=='admin' %}<a class="btn del" href="{{ url_for('vider') }}">{{ T('🧹 Vider la liste','🧹 Clear the list') }}</a>{% endif %}
 <a class="btn out" href="{{ url_for('logout') }}">{{ T('Déconnexion','Log out') }} ({{ op }})</a></div>
@@ -1150,6 +1151,44 @@ def export():
     buf = io.BytesIO(); wb.save(buf)
     return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f"attachment; filename=participants{'-' + {'payes': 'payes', 'cp': 'comite-payes', 'np': 'non-payes'}[f] if f else ''}-{datetime.now(TZ).strftime('%d%m-%H%M')}.xlsx",
+                             "Cache-Control": "no-store, max-age=0"})
+
+
+@app.route("/admin/export.docx")
+@admin_required
+def export_word():
+    """Liste Word (tableau) des personnes inscrites et payées, ou selon le filtre f."""
+    from docx import Document
+    from docx.enum.section import WD_ORIENT
+    from docx.shared import Pt, Cm
+    f = request.args.get("f", "payes")
+    f = f if f in ("payes", "cp", "np", "") else "payes"
+    titre = {"payes": "Participants inscrits et payés", "cp": "Participants du comité (payés)",
+             "np": "Inscrits non payés", "": "Tous les inscrits"}[f]
+    rows = sorted(filtrer(db().execute("SELECT * FROM participants").fetchall(), f), key=cle_alpha)
+    d = Document()
+    sec = d.sections[0]
+    sec.orientation = WD_ORIENT.LANDSCAPE
+    sec.page_width, sec.page_height = sec.page_height, sec.page_width
+    for m in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
+        setattr(sec, m, Cm(1.5))
+    d.styles["Normal"].font.name = "Calibri"
+    d.styles["Normal"].font.size = Pt(10)
+    d.add_heading("Soirée TOUT EN BLANC — " + titre, level=1)
+    d.add_paragraph(f"Jeudi 24 décembre 2026 · {len(rows)} personne(s) · Total : {sum(r['montant'] or 0 for r in rows)} F CFA · "
+                    f"Liste du {datetime.now(TZ).strftime('%d/%m/%Y à %H:%M')}")
+    cols = ["N°", "Nom et prénom", "Téléphone", "Catégorie", "Montant (F)", "Mode", "Réf.", "Code billet", "Inscrit le", "Validé le"]
+    t = d.add_table(rows=1, cols=len(cols)); t.style = "Light Grid Accent 1"
+    for c, h in zip(t.rows[0].cells, cols):
+        c.text = ""; run = c.paragraphs[0].add_run(h); run.bold = True
+    for i, r in enumerate(rows, 1):
+        vals = [str(i), r["nom"], r["telephone"], "Comité" if r["categorie"] == "Comité" else "Standard", str(r["montant"] or 0),
+                r["mode_paiement"] or "", r["ref"], r["code"] or "", date_fr(r["cree_le"]), date_fr(r["valide_le"]) if r["valide_le"] else ""]
+        for c, v in zip(t.add_row().cells, vals):
+            c.text = str(v or "")
+    buf = io.BytesIO(); d.save(buf)
+    return Response(buf.getvalue(), mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename=participants-{f or 'tous'}-{datetime.now(TZ).strftime('%d%m-%H%M')}.docx",
                              "Cache-Control": "no-store, max-age=0"})
 
 
